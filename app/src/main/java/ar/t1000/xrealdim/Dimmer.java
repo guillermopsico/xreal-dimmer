@@ -1,0 +1,82 @@
+package ar.t1000.xrealdim;
+
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.hardware.usb.UsbDevice;
+import android.hardware.usb.UsbManager;
+import android.os.Handler;
+import android.os.Looper;
+
+/** Operaciones del dimmer en un hilo aparte; el resultado vuelve en el hilo principal. */
+final class Dimmer {
+    static final String ACTION_PERMISSION = "ar.t1000.xrealdim.USB_PERMISSION";
+
+    static final class State {
+        int total = -1, level = -1;
+        String error, tx = "", rx = "";
+        boolean needsPermission, missing;
+    }
+
+    interface Done { void done(State s); }
+
+    /** setTo < 0: solo leer; setTo = NEXT: pasar al nivel siguiente; otro: fijar ese nivel. */
+    static final int READ = -1, NEXT = -2;
+
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+
+    static void run(Context ctx, int setTo, Done done) {
+        Context app = ctx.getApplicationContext();
+        new Thread(() -> {
+            State s = work(app, setTo);
+            MAIN.post(() -> done.done(s));
+        }, "xreal-dimmer").start();
+    }
+
+    private static synchronized State work(Context ctx, int setTo) {
+        State s = new State();
+        UsbManager um = ctx.getSystemService(UsbManager.class);
+        UsbDevice dev = XrealMcu.find(um);
+        if (dev == null) {
+            s.missing = true;
+            UsbDevice other = XrealMcu.findAnyXreal(um);
+            s.error = other == null ? "No hay lentes XREAL conectados"
+                    : String.format("Lentes XREAL conectados (producto 0x%04X), pero no son Air 2 Pro", other.getProductId());
+            return s;
+        }
+        if (!um.hasPermission(dev)) { s.needsPermission = true; s.error = "Falta el permiso para usar los lentes"; return s; }
+        try (XrealMcu mcu = new XrealMcu(um, dev)) {
+            try {
+                s.total = mcu.ecTotal();
+                s.level = mcu.ecLevel();
+                if (setTo == NEXT && s.total > 0) setTo = (s.level + 1) % s.total;
+                if (setTo >= 0) {
+                    if (s.total > 0 && setTo >= s.total) throw new Exception("Nivel fuera de rango");
+                    mcu.setEcLevel(setTo);
+                    s.level = mcu.ecLevel();
+                }
+            } finally {
+                s.tx = mcu.lastTx; s.rx = mcu.lastRx;
+            }
+        } catch (Exception e) {
+            s.error = e.getMessage();
+        }
+        return s;
+    }
+
+    static void requestPermission(Context ctx) {
+        UsbManager um = ctx.getSystemService(UsbManager.class);
+        UsbDevice dev = XrealMcu.find(um);
+        if (dev == null) return;
+        Intent i = new Intent(ACTION_PERMISSION).setPackage(ctx.getPackageName());
+        PendingIntent pi = PendingIntent.getBroadcast(ctx, 0, i, PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        um.requestPermission(dev, pi);
+    }
+
+    static String name(int level, int total) {
+        if (total <= 1) return "Nivel " + level;
+        if (level == 0) return "Claro";
+        if (level == total - 1) return "Oscuro";
+        return "Medio " + level;
+    }
+}
