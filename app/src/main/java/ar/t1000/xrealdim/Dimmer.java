@@ -23,18 +23,25 @@ final class Dimmer {
 
     interface Done { void done(State s); }
 
-    /** setTo < 0: solo leer; setTo = NEXT: pasar al nivel siguiente; otro: fijar ese nivel. */
-    static final int READ = -1, NEXT = -2;
+    /** setTo < 0: READ solo lee, NEXT pasa al siguiente (da la vuelta), DARKER/LIGHTER suben o bajan uno
+     *  (sin dar la vuelta); otro valor: fijar ese nivel. */
+    static final int READ = -1, NEXT = -2, DARKER = -3, LIGHTER = -4;
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     /** Un solo hilo: los cambios se aplican en el orden en que se pidieron (importa al arrastrar la barra). */
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
 
+    /** Recibe todos los resultados (lo usa la pastilla flotante para mostrar el nivel al día). */
+    static Done watcher;
+
     static void run(Context ctx, int setTo, Done done) {
         Context app = ctx.getApplicationContext();
         WORKER.execute(() -> {
             State s = work(app, setTo);
-            MAIN.post(() -> done.done(s));
+            MAIN.post(() -> {
+                if (done != null) done.done(s);
+                if (watcher != null && watcher != done) watcher.done(s);
+            });
         });
     }
 
@@ -55,6 +62,9 @@ final class Dimmer {
                 s.total = mcu.ecTotal();
                 s.level = mcu.ecLevel();
                 if (setTo == NEXT && s.total > 0) setTo = (s.level + 1) % s.total;
+                else if (setTo == DARKER) setTo = Math.min(s.level + 1, s.total - 1);
+                else if (setTo == LIGHTER) setTo = Math.max(s.level - 1, 0);
+                if (setTo == s.level) setTo = READ; // ya está en el extremo
                 if (setTo >= 0) {
                     if (s.total > 0 && setTo >= s.total) throw new Exception("Nivel fuera de rango");
                     mcu.setEcLevel(setTo);
