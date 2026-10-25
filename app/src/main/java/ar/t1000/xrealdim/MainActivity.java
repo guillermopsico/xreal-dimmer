@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
         tile.setOnClickListener(v -> addTile());
         root.addView(tile, lp(dp(8)));
 
-        TextView help = text("El acceso del panel rápido pasa al nivel siguiente con un toque, igual que el botón de los lentes. "
+        TextView help = text("El acceso del panel rápido abre una barra para elegir el nivel sin salir del menú, como la del brillo. "
                 + "Si al conectar los lentes Android pregunta qué app abrir, elegir «Dimmer XREAL» y marcar «Siempre»: "
                 + "así el acceso funciona sin volver a pedir permiso.", 13, DIM, false);
         root.addView(help, lp(dp(16)));

@@ -1,19 +1,112 @@
 package ar.t1000.xrealdim;
 
+import android.app.Dialog;
 import android.app.PendingIntent;
 import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.Window;
+import android.widget.LinearLayout;
+import android.widget.SeekBar;
+import android.widget.TextView;
 
-/** Acceso del panel rápido: un toque pasa al nivel siguiente del dimmer. */
+/**
+ * Acceso del panel rápido: un toque abre una barra deslizante sobre el menú, como la del brillo.
+ * Cada posición de la barra es un nivel del dimmer; el cambio se aplica al soltar o al moverla.
+ */
 public class DimTile extends TileService {
+    private static final int CARD = 0xFF1B2128, TEXT = 0xFFE8ECF0, DIM = 0xFF8A96A3, ACCENT = 0xFF4FA3E0;
+
     @Override public void onStartListening() { Dimmer.run(this, Dimmer.READ, this::show); }
 
     @Override public void onClick() {
-        Dimmer.run(this, Dimmer.NEXT, s -> {
-            if (s.needsPermission) openApp(); else show(s);
+        Dimmer.run(this, Dimmer.READ, s -> {
+            show(s);
+            if (s.needsPermission) openApp();
+            else if (s.total > 1 && s.level >= 0) showSlider(s);
         });
+    }
+
+    private void showSlider(Dimmer.State s) {
+        int pad = dp(22);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(pad, dp(18), pad, dp(18));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(CARD);
+        bg.setCornerRadius(dp(24));
+        box.setBackground(bg);
+
+        TextView title = new TextView(this);
+        title.setText("Dimmer XREAL");
+        title.setTextColor(DIM);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        box.addView(title);
+
+        TextView value = new TextView(this);
+        value.setText(Dimmer.name(s.level, s.total));
+        value.setTextColor(TEXT);
+        value.setTypeface(Typeface.DEFAULT_BOLD);
+        value.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        box.addView(value);
+
+        SeekBar bar = new SeekBar(this);
+        bar.setMax(s.total - 1);
+        bar.setProgress(s.level);
+        bar.setMinHeight(dp(36));
+        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        bar.setThumbTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48));
+        bl.topMargin = dp(10);
+        box.addView(bar, bl);
+
+        LinearLayout ends = new LinearLayout(this);
+        ends.addView(label("Claro", Gravity.START), new LinearLayout.LayoutParams(0, -2, 1));
+        ends.addView(label("Oscuro", Gravity.END), new LinearLayout.LayoutParams(0, -2, 1));
+        box.addView(ends);
+
+        final int[] applied = { s.level };
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar sb, int p, boolean user) {
+                value.setText(Dimmer.name(p, s.total));
+                if (user && p != applied[0]) apply(p);
+            }
+            @Override public void onStartTrackingTouch(SeekBar sb) {}
+            @Override public void onStopTrackingTouch(SeekBar sb) {}
+            private void apply(int p) {
+                applied[0] = p;
+                Dimmer.run(DimTile.this, p, r -> {
+                    show(r);
+                    if (r.error != null) value.setText(r.error);
+                });
+            }
+        });
+
+        Dialog d = new Dialog(this);
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        d.setContentView(box);
+        Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            w.setLayout(Math.min(dp(420), getResources().getDisplayMetrics().widthPixels - dp(32)), -2);
+        }
+        showDialog(d);
+    }
+
+    private TextView label(String s, int gravity) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextColor(DIM);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        t.setGravity(gravity);
+        return t;
     }
 
     private void show(Dimmer.State s) {
@@ -40,4 +133,6 @@ public class DimTile extends TileService {
             startActivityAndCollapse(PendingIntent.getActivity(this, 0, i, PendingIntent.FLAG_IMMUTABLE));
         else startActivityAndCollapse(i);
     }
+
+    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 }

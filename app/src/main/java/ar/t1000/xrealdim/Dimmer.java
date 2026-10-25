@@ -8,6 +8,9 @@ import android.hardware.usb.UsbManager;
 import android.os.Handler;
 import android.os.Looper;
 
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 /** Operaciones del dimmer en un hilo aparte; el resultado vuelve en el hilo principal. */
 final class Dimmer {
     static final String ACTION_PERMISSION = "ar.t1000.xrealdim.USB_PERMISSION";
@@ -24,13 +27,15 @@ final class Dimmer {
     static final int READ = -1, NEXT = -2;
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    /** Un solo hilo: los cambios se aplican en el orden en que se pidieron (importa al arrastrar la barra). */
+    private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
 
     static void run(Context ctx, int setTo, Done done) {
         Context app = ctx.getApplicationContext();
-        new Thread(() -> {
+        WORKER.execute(() -> {
             State s = work(app, setTo);
             MAIN.post(() -> done.done(s));
-        }, "xreal-dimmer").start();
+        });
     }
 
     private static synchronized State work(Context ctx, int setTo) {
