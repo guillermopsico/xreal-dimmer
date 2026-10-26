@@ -48,8 +48,28 @@ final class Dimmer {
     /** Fija dimmer y brillo juntos (una combinación guardada). Un nivel mayor que el máximo queda en el más oscuro. */
     static void apply(Context ctx, int level, int bright, Done done) { run(ctx, level, bright, done); }
 
-    /** Además de leer el estado: número de serie, versión del firmware y temperaturas (espera hasta 6 s los avisos). */
+    /** Además de leer el estado: número de serie y versión del firmware. */
     static void info(Context ctx, Done done) { run(ctx, READ, READ, true, done); }
+
+    /** Solo escucha 1 s los avisos de temperatura (llegan cada 20 s). En tramos cortos para no demorar los toques. */
+    static void listen(Context ctx, Done done) {
+        Context app = ctx.getApplicationContext();
+        WORKER.execute(() -> {
+            State s = new State();
+            UsbManager um = app.getSystemService(UsbManager.class);
+            UsbDevice dev = XrealMcu.find(um);
+            if (dev == null) s.missing = true;
+            else if (um.hasPermission(dev)) {
+                try (XrealMcu mcu = new XrealMcu(um, dev)) {
+                    mcu.listenTemps(1000);
+                    s.temp1 = mcu.temp1; s.temp2 = mcu.temp2; s.tempRaw = mcu.lastTemp;
+                } catch (Exception e) {
+                    s.error = e.getMessage();
+                }
+            }
+            MAIN.post(() -> done.done(s));
+        });
+    }
 
     private static void run(Context ctx, int setTo, int setBright, Done done) { run(ctx, setTo, setBright, false, done); }
 
@@ -105,7 +125,6 @@ final class Dimmer {
                 if (info) {
                     s.serial = mcu.glassId();
                     s.version = mcu.mcuVersion();
-                    mcu.listenTemps(6000);
                 }
             } finally {
                 s.temp1 = mcu.temp1; s.temp2 = mcu.temp2; s.tempRaw = mcu.lastTemp;

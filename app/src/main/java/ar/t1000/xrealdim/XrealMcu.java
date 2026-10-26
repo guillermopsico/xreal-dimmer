@@ -23,7 +23,9 @@ import java.util.zip.CRC32;
  *   0xB0 leer cantidad de niveles, 0xB1 leer nivel actual, 0xB2 fijar nivel (1 byte, menor que la cantidad).
  * Brillo de la imagen (mismo firmware): 0x03 leer, 0x04 fijar (1 byte, 0..8; el firmware recorta a 8 lo que pase de 8).
  * Datos: 0x15 número de serie (10 bytes guardados en el MCU), 0x26 versión del firmware (texto).
- * Temperatura: no se pide; el firmware la manda sola en los avisos 0x6C02 y 0x6C12 (2 bytes LE, °C, promedio de 4 lecturas).
+ * Temperatura: no se pide; el firmware la manda sola cada 20 s en los avisos 0x6C02 y 0x6C12 (2 bytes LE, °C, promedio de 4 lecturas).
+ * Son dos sensores analógicos (dos canales del ADC del MCU) con calibraciones distintas; cualquiera que pase su límite
+ * dispara el mismo aviso del firmware, «Left leg excess temperature»: los dos vigilan la patilla izquierda.
  * Con la primera en 53 °C o la segunda en 43 °C los lentes apagan la pantalla por calor.
  */
 final class XrealMcu implements AutoCloseable {

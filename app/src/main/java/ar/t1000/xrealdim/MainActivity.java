@@ -111,7 +111,7 @@ public class MainActivity extends Activity {
 
         LinearLayout infoBox = card();
         infoBox.addView(text("Datos de los lentes", 14, DIM, false));
-        infoText = text("Leyendo… (tarda unos segundos: la temperatura la mandan los lentes cada tanto)", 14, TEXT, false);
+        infoText = text("Leyendo…", 14, TEXT, false);
         infoBox.addView(infoText, lp(dp(6)));
         Button readInfo = inCard(button("Leer datos", false));
         readInfo.setOnClickListener(v -> readInfo());
@@ -220,16 +220,39 @@ public class MainActivity extends Activity {
             show(s);
             if (s.serial == null && s.version == null) { infoText.setText(s.error != null ? s.error : "No se pudieron leer los datos"); return; }
             StringBuilder t = new StringBuilder();
-            t.append("Temperatura: ");
-            if (s.temp1 == XrealMcu.NO_TEMP && s.temp2 == XrealMcu.NO_TEMP) t.append("no llegó en 6 segundos");
-            else t.append(temp(s.temp1)).append(" y ").append(temp(s.temp2))
-                    .append("\n(los lentes apagan la imagen con la primera en 53 °C o la segunda en 43 °C)");
-            t.append("\nNúmero de serie: ").append(s.serial == null ? "—" : s.serial);
+            t.append("Número de serie: ").append(s.serial == null ? "—" : s.serial);
             t.append("\nFirmware: ").append(s.version == null ? "—" : s.version);
             if (s.error != null) t.append("\n").append(s.error);
+            t.append("\n\nTemperatura: los lentes la mandan solos cada 20 segundos, medida por dos sensores de la patilla izquierda. "
+                    + "Si el sensor A llega a 53 °C o el B a 43 °C, los lentes apagan la imagen hasta enfriarse.");
             infoText.setText(t);
-            if (!s.tempRaw.isEmpty()) diag.append("\nÚltimo aviso de temperatura: " + s.tempRaw);
         });
+    }
+
+    private final android.os.Handler ticks = new android.os.Handler(android.os.Looper.getMainLooper());
+    private boolean listening;
+
+    /** Mientras la pantalla está a la vista escucha la temperatura en tramos de 1 s, con pausas para los toques. */
+    private void listenLoop() {
+        if (!listening) return;
+        Dimmer.listen(this, s -> {
+            if (s.missing) temp1 = temp2 = XrealMcu.NO_TEMP;
+            if (s.temp1 != XrealMcu.NO_TEMP) temp1 = s.temp1;
+            if (s.temp2 != XrealMcu.NO_TEMP) temp2 = s.temp2;
+            showTemp();
+            if (!s.tempRaw.isEmpty()) tempRaw = s.tempRaw;
+            ticks.postDelayed(this::listenLoop, s.missing ? 3000 : 300);
+        });
+    }
+
+    private String tempRaw = "";
+
+    private void showTemp() {
+        boolean has = temp1 != XrealMcu.NO_TEMP || temp2 != XrealMcu.NO_TEMP;
+        boolean connected = last != null && last.total > 0;
+        tempLine.setVisibility(has || connected ? View.VISIBLE : View.GONE);
+        tempLine.setText(has ? "Temperatura: sensor A " + temp(temp1) + " · sensor B " + temp(temp2)
+                : "Temperatura: esperando el aviso de los lentes (llega cada 20 s)…");
     }
 
     private static String temp(int t) { return t == XrealMcu.NO_TEMP ? "—" : t + " °C"; }
@@ -242,7 +265,10 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(usb, f, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(usb, f);
         refresh(Dimmer.READ);
-        readInfo(); // la temperatura llega sola cada tanto: se escucha unos segundos al abrir
+        readInfo();
+        listening = true;
+        ticks.removeCallbacksAndMessages(null);
+        listenLoop();
         wheel.setText(WheelService.running ? "Quitar la pastilla de la rueda del mouse" : "Mostrar la pastilla para la rueda del mouse");
     }
 
@@ -264,6 +290,8 @@ public class MainActivity extends Activity {
     @Override protected void onPause() {
         super.onPause();
         unregisterReceiver(usb);
+        listening = false;
+        ticks.removeCallbacksAndMessages(null);
     }
 
     private void refresh(int setTo) {
@@ -287,9 +315,7 @@ public class MainActivity extends Activity {
         if (s.temp1 != XrealMcu.NO_TEMP) temp1 = s.temp1;
         if (s.temp2 != XrealMcu.NO_TEMP) temp2 = s.temp2;
         if (s.missing) temp1 = temp2 = XrealMcu.NO_TEMP;
-        boolean hasTemp = temp1 != XrealMcu.NO_TEMP || temp2 != XrealMcu.NO_TEMP;
-        tempLine.setVisibility(hasTemp ? View.VISIBLE : View.GONE);
-        if (hasTemp) tempLine.setText("Temperatura de los lentes: " + temp(temp1) + " y " + temp(temp2));
+        showTemp();
         if (s.total != oldTotal) showCombos();
         if (s.bright >= 0) {
             brightBox.setVisibility(View.VISIBLE);
@@ -333,7 +359,8 @@ public class MainActivity extends Activity {
                 levels.addView(btn, l);
             }
         }
-        diag.setText(s.tx.isEmpty() ? "" : "Último envío:   " + s.tx + "\nÚltima respuesta: " + s.rx);
+        diag.setText((s.tx.isEmpty() ? "" : "Último envío:   " + s.tx + "\nÚltima respuesta: " + s.rx)
+                + (tempRaw.isEmpty() ? "" : "\nÚltimo aviso de temperatura: " + tempRaw));
     }
 
     private void addTile() {
