@@ -20,10 +20,10 @@ import android.widget.TextView;
 /**
  * Acceso del panel rápido: un toque abre una barra deslizante sobre el menú, como la del brillo.
  * Cada posición de la barra es un nivel del dimmer; el cambio se aplica al soltar o al moverla.
- * Debajo va una segunda barra con el brillo de la imagen.
+ * Debajo van botones para el brillo de la imagen (0 a 8).
  */
 public class DimTile extends TileService {
-    private static final int CARD = 0xFF1B2128, TEXT = 0xFFE8ECF0, DIM = 0xFF8A96A3, ACCENT = 0xFF4FA3E0;
+    private static final int CARD = 0xFF1B2128, BTN = 0xFF2A323C, TEXT = 0xFFE8ECF0, DIM = 0xFF8A96A3, ACCENT = 0xFF4FA3E0;
 
     @Override public void onStartListening() { Dimmer.run(this, Dimmer.READ, this::show); }
 
@@ -73,7 +73,7 @@ public class DimTile extends TileService {
         ends.addView(label("Oscuro", Gravity.END), new LinearLayout.LayoutParams(0, -2, 1));
         box.addView(ends);
 
-        if (s.bright >= 0) addBrightBar(box, s.bright);
+        if (s.bright >= 0) addBrightButtons(box, s.bright);
 
         final int[] applied = { s.level };
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -103,7 +103,7 @@ public class DimTile extends TileService {
         showDialog(d);
     }
 
-    private void addBrightBar(LinearLayout box, int bright) {
+    private void addBrightButtons(LinearLayout box, int bright) {
         TextView value = new TextView(this);
         value.setText(Dimmer.brightName(bright));
         value.setTextColor(TEXT);
@@ -113,32 +113,42 @@ public class DimTile extends TileService {
         vl.topMargin = dp(18);
         box.addView(value, vl);
 
-        SeekBar bar = new SeekBar(this);
-        bar.setMax(XrealMcu.BRIGHT_MAX);
-        bar.setProgress(bright);
-        bar.setMinHeight(dp(36));
-        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));
-        bar.setThumbTintList(android.content.res.ColorStateList.valueOf(ACCENT));
-        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48));
-        bl.topMargin = dp(10);
-        box.addView(bar, bl);
+        LinearLayout row = new LinearLayout(this);
+        TextView[] btns = new TextView[XrealMcu.BRIGHT_MAX + 1];
+        for (int i = 0; i <= XrealMcu.BRIGHT_MAX; i++) {
+            final int b = i;
+            TextView t = new TextView(this);
+            t.setText(String.valueOf(i));
+            t.setGravity(Gravity.CENTER);
+            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            t.setOnClickListener(v -> {
+                mark(btns, b);
+                value.setText(Dimmer.brightName(b));
+                Dimmer.bright(this, b, r -> {
+                    if (r.error != null) value.setText(r.error);
+                    else if (r.bright >= 0) { mark(btns, r.bright); value.setText(Dimmer.brightName(r.bright)); }
+                });
+            });
+            btns[i] = t;
+            LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, dp(44), 1);
+            if (i > 0) l.leftMargin = dp(4);
+            row.addView(t, l);
+        }
+        mark(btns, bright);
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, -2);
+        rl.topMargin = dp(10);
+        box.addView(row, rl);
+    }
 
-        LinearLayout ends = new LinearLayout(this);
-        ends.addView(label("Menos brillo", Gravity.START), new LinearLayout.LayoutParams(0, -2, 1));
-        ends.addView(label("Más brillo", Gravity.END), new LinearLayout.LayoutParams(0, -2, 1));
-        box.addView(ends);
-
-        final int[] applied = { bright };
-        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar sb, int p, boolean user) {
-                value.setText(Dimmer.brightName(p));
-                if (!user || p == applied[0]) return;
-                applied[0] = p;
-                Dimmer.bright(DimTile.this, p, r -> { if (r.error != null) value.setText(r.error); });
-            }
-            @Override public void onStartTrackingTouch(SeekBar sb) {}
-            @Override public void onStopTrackingTouch(SeekBar sb) {}
-        });
+    /** Resalta el botón del brillo actual. */
+    private void mark(TextView[] btns, int sel) {
+        for (int i = 0; i < btns.length; i++) {
+            GradientDrawable g = new GradientDrawable();
+            g.setColor(i == sel ? ACCENT : BTN);
+            g.setCornerRadius(dp(12));
+            btns[i].setBackground(g);
+            btns[i].setTextColor(i == sel ? Color.WHITE : TEXT);
+        }
     }
 
     private TextView label(String s, int gravity) {

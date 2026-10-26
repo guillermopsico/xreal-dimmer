@@ -21,7 +21,6 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.SeekBar;
 import android.widget.TextView;
 
 public class MainActivity extends Activity {
@@ -30,9 +29,8 @@ public class MainActivity extends Activity {
 
     private TextView status, detail, diag;
     private Button wheel;
-    private LinearLayout levels, brightBox;
+    private LinearLayout levels, brightBox, brightBtns;
     private TextView brightValue;
-    private SeekBar brightBar;
     private boolean busy;
 
     private final BroadcastReceiver usb = new BroadcastReceiver() {
@@ -67,28 +65,17 @@ public class MainActivity extends Activity {
         brightBox.addView(text("Brillo de la imagen", 14, DIM, false));
         brightValue = text("", 20, TEXT, true);
         brightBox.addView(brightValue);
+        brightBtns = new LinearLayout(this);
+        brightBox.addView(brightBtns, lp(dp(12)));
         LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        Button less = button("−", false);
+        Button less = button("− Menos brillo", false);
         less.setOnClickListener(v -> setBright(Dimmer.DIMMER));
-        row.addView(less, new LinearLayout.LayoutParams(dp(52), dp(48)));
-        brightBar = new SeekBar(this);
-        brightBar.setMax(XrealMcu.BRIGHT_MAX);
-        brightBar.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));
-        brightBar.setThumbTintList(android.content.res.ColorStateList.valueOf(ACCENT));
-        brightBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar sb, int p, boolean user) {
-                if (!user) return;
-                brightValue.setText(Dimmer.brightName(p));
-                setBright(p);
-            }
-            @Override public void onStartTrackingTouch(SeekBar sb) {}
-            @Override public void onStopTrackingTouch(SeekBar sb) {}
-        });
-        row.addView(brightBar, new LinearLayout.LayoutParams(0, dp(48), 1));
-        Button more = button("+", false);
+        row.addView(less, new LinearLayout.LayoutParams(0, dp(52), 1));
+        Button more = button("Más brillo +", false);
         more.setOnClickListener(v -> setBright(Dimmer.BRIGHTER));
-        row.addView(more, new LinearLayout.LayoutParams(dp(52), dp(48)));
+        LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(0, dp(52), 1);
+        ml.leftMargin = dp(8);
+        row.addView(more, ml);
         brightBox.addView(row, lp(dp(8)));
         brightBox.setVisibility(View.GONE);
         root.addView(brightBox, lp(dp(16)));
@@ -172,7 +159,7 @@ public class MainActivity extends Activity {
         });
     }
 
-    /** El brillo no usa «busy»: el hilo único aplica los cambios en orden mientras se arrastra la barra. */
+    /** El brillo no usa «busy»: el hilo único aplica los toques seguidos en orden. */
     private void setBright(int op) {
         Dimmer.bright(this, op, this::show);
     }
@@ -181,7 +168,16 @@ public class MainActivity extends Activity {
         if (s.bright >= 0) {
             brightBox.setVisibility(View.VISIBLE);
             brightValue.setText(Dimmer.brightName(s.bright));
-            if (!brightBar.isPressed()) brightBar.setProgress(s.bright);
+            brightBtns.removeAllViews();
+            for (int i = 0; i <= XrealMcu.BRIGHT_MAX; i++) {
+                final int b = i;
+                Button btn = button(String.valueOf(i), i == s.bright);
+                btn.setPadding(0, 0, 0, 0);
+                btn.setOnClickListener(v -> setBright(b));
+                LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, dp(48), 1);
+                if (i > 0) l.leftMargin = dp(4);
+                brightBtns.addView(btn, l);
+            }
         } else if (s.total < 0) {
             brightBox.setVisibility(View.GONE);
         }
