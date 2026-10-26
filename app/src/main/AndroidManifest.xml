@@ -23,6 +23,13 @@
                 android:resource="@xml/xreal_device" />
         </activity>
 
+        <!-- Al conectar los lentes, poner la última combinación (ver Attach.java) -->
+        <receiver android:name=".Attach" android:exported="true">
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Control desde Key Mapper / Tasker / adb (ver Remote.java) -->
         <receiver android:name=".Remote" android:exported="true">
             <intent-filter>

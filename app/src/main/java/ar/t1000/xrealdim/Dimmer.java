@@ -19,6 +19,9 @@ final class Dimmer {
         int total = -1, level = -1;
         /** Brillo de la imagen, 0..XrealMcu.BRIGHT_MAX; -1 si no se pudo leer. */
         int bright = -1;
+        /** Solo los llena info(): número de serie, versión y temperaturas (XrealMcu.NO_TEMP si no llegaron). */
+        String serial, version, tempRaw = "";
+        int temp1 = XrealMcu.NO_TEMP, temp2 = XrealMcu.NO_TEMP;
         String error, tx = "", rx = "";
         boolean needsPermission, missing;
     }
@@ -42,10 +45,18 @@ final class Dimmer {
 
     static void bright(Context ctx, int setBright, Done done) { run(ctx, READ, setBright, done); }
 
-    private static void run(Context ctx, int setTo, int setBright, Done done) {
+    /** Fija dimmer y brillo juntos (una combinación guardada). Un nivel mayor que el máximo queda en el más oscuro. */
+    static void apply(Context ctx, int level, int bright, Done done) { run(ctx, level, bright, done); }
+
+    /** Además de leer el estado: número de serie, versión del firmware y temperaturas (espera hasta 6 s los avisos). */
+    static void info(Context ctx, Done done) { run(ctx, READ, READ, true, done); }
+
+    private static void run(Context ctx, int setTo, int setBright, Done done) { run(ctx, setTo, setBright, false, done); }
+
+    private static void run(Context ctx, int setTo, int setBright, boolean info, Done done) {
         Context app = ctx.getApplicationContext();
         WORKER.execute(() -> {
-            State s = work(app, setTo, setBright);
+            State s = work(app, setTo, setBright, info);
             MAIN.post(() -> {
                 if (done != null) done.done(s);
                 if (watcher != null && watcher != done) watcher.done(s);
@@ -53,7 +64,7 @@ final class Dimmer {
         });
     }
 
-    private static synchronized State work(Context ctx, int setTo, int setBright) {
+    private static synchronized State work(Context ctx, int setTo, int setBright, boolean info) {
         State s = new State();
         UsbManager um = ctx.getSystemService(UsbManager.class);
         UsbDevice dev = XrealMcu.find(um);
@@ -74,7 +85,7 @@ final class Dimmer {
                 else if (setTo == LIGHTER) setTo = Math.max(s.level - 1, 0);
                 if (setTo == s.level) setTo = READ; // ya está en el extremo
                 if (setTo >= 0) {
-                    if (s.total > 0 && setTo >= s.total) throw new Exception("Nivel fuera de rango");
+                    if (s.total > 0 && setTo >= s.total) setTo = s.total - 1;
                     mcu.setEcLevel(setTo);
                     s.level = mcu.ecLevel();
                 }
@@ -87,7 +98,13 @@ final class Dimmer {
                     mcu.setBrightness(setBright);
                     s.bright = mcu.brightness();
                 }
+                if (info) {
+                    s.serial = mcu.glassId();
+                    s.version = mcu.mcuVersion();
+                    mcu.listenTemps(6000);
+                }
             } finally {
+                s.temp1 = mcu.temp1; s.temp2 = mcu.temp2; s.tempRaw = mcu.lastTemp;
                 s.tx = mcu.lastTx; s.rx = mcu.lastRx;
             }
         } catch (Exception e) {

@@ -30,7 +30,11 @@ public class MainActivity extends Activity {
     private TextView status, detail, diag;
     private Button wheel;
     private LinearLayout levels, brightBox, brightBtns;
-    private TextView brightValue;
+    private TextView brightValue, infoText;
+    private LinearLayout combos;
+    private android.widget.Switch autoSw;
+    /** Último estado leído: «Guardar» copia de acá el nivel y el brillo actuales. */
+    private Dimmer.State last;
     private boolean busy;
 
     private final BroadcastReceiver usb = new BroadcastReceiver() {
@@ -80,6 +84,32 @@ public class MainActivity extends Activity {
         brightBox.setVisibility(View.GONE);
         root.addView(brightBox, lp(dp(16)));
 
+        LinearLayout comboBox = card();
+        comboBox.addView(text("Combinaciones", 14, DIM, false));
+        combos = new LinearLayout(this);
+        combos.setOrientation(LinearLayout.VERTICAL);
+        comboBox.addView(combos, lp(dp(8)));
+        autoSw = new android.widget.Switch(this);
+        autoSw.setText("Poner la última al conectar los lentes");
+        autoSw.setTextColor(TEXT);
+        autoSw.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        autoSw.setChecked(Combos.auto(this));
+        autoSw.setOnCheckedChangeListener((v, on) -> Combos.setAuto(this, on));
+        comboBox.addView(autoSw, lp(dp(12)));
+        comboBox.addView(text("Tocar el nombre aplica la combinación. «Guardar» la reemplaza por el dimmer y el brillo actuales; "
+                + "mantener apretado el nombre lo cambia.", 12, DIM, false), lp(dp(8)));
+        root.addView(comboBox, lp(dp(16)));
+        showCombos();
+
+        LinearLayout infoBox = card();
+        infoBox.addView(text("Datos de los lentes", 14, DIM, false));
+        infoText = text("Tocar «Leer datos» (tarda unos segundos: la temperatura la mandan los lentes cada tanto).", 14, TEXT, false);
+        infoBox.addView(infoText, lp(dp(6)));
+        Button readInfo = button("Leer datos", false);
+        readInfo.setOnClickListener(v -> readInfo());
+        infoBox.addView(readInfo, lp(dp(10)));
+        root.addView(infoBox, lp(dp(16)));
+
         Button again = button("Leer de nuevo", false);
         again.setOnClickListener(v -> refresh(Dimmer.READ));
         root.addView(again, lp(dp(16)));
@@ -116,7 +146,84 @@ public class MainActivity extends Activity {
         sv.setBackgroundColor(BG);
         sv.addView(root);
         setContentView(sv);
+        if (b == null) attached(getIntent());
     }
+
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        attached(i);
+    }
+
+    /** Abierta por Android al conectar los lentes: acá ya hay permiso, así que se pone la última combinación. */
+    private void attached(Intent i) {
+        if (i != null && UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(i.getAction())) Combos.applyLast(this, this::show);
+    }
+
+    private void showCombos() {
+        combos.removeAllViews();
+        int total = last != null ? last.total : -1;
+        int sel = Combos.last(this);
+        for (int i = 0; i < Combos.COUNT; i++) {
+            final int k = i;
+            Combos.Combo c = Combos.get(this, i);
+            LinearLayout row = new LinearLayout(this);
+            Button use = button(c.name + "\n" + Combos.describe(c, total), i == sel);
+            use.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            use.setOnClickListener(v -> Combos.apply(this, k, st -> { show(st); showCombos(); }));
+            use.setOnLongClickListener(v -> { renameCombo(k); return true; });
+            row.addView(use, new LinearLayout.LayoutParams(0, dp(60), 1));
+            Button save = button("Guardar", false);
+            save.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            save.setOnClickListener(v -> saveCombo(k));
+            LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(dp(92), dp(60));
+            sl.leftMargin = dp(8);
+            row.addView(save, sl);
+            LinearLayout.LayoutParams rl = lp(i > 0 ? dp(8) : 0);
+            combos.addView(row, rl);
+        }
+    }
+
+    private void saveCombo(int i) {
+        if (last == null || last.level < 0 || last.bright < 0) { detail.setText("Conectar los lentes para guardar el dimmer y el brillo actuales."); return; }
+        int level = last.total > 0 && last.level >= last.total - 1 ? Combos.DARKEST : last.level;
+        Combos.save(this, i, level, last.bright);
+        showCombos();
+    }
+
+    private void renameCombo(int i) {
+        android.widget.EditText in = new android.widget.EditText(this);
+        in.setText(Combos.get(this, i).name);
+        in.setSelectAllOnFocus(true);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Nombre de la combinación")
+                .setView(in)
+                .setPositiveButton("Guardar", (d, w) -> {
+                    String n = in.getText().toString().trim();
+                    if (!n.isEmpty()) { Combos.rename(this, i, n); showCombos(); }
+                })
+                .setNegativeButton("Cancelar", null)
+                .show();
+    }
+
+    private void readInfo() {
+        infoText.setText("Leyendo…");
+        Dimmer.info(this, s -> {
+            show(s);
+            if (s.serial == null && s.version == null) { infoText.setText(s.error != null ? s.error : "No se pudieron leer los datos"); return; }
+            StringBuilder t = new StringBuilder();
+            t.append("Temperatura: ");
+            if (s.temp1 == XrealMcu.NO_TEMP && s.temp2 == XrealMcu.NO_TEMP) t.append("no llegó en 6 segundos");
+            else t.append(temp(s.temp1)).append(" y ").append(temp(s.temp2))
+                    .append("\n(los lentes apagan la imagen con la primera en 53 °C o la segunda en 43 °C)");
+            t.append("\nNúmero de serie: ").append(s.serial == null ? "—" : s.serial);
+            t.append("\nFirmware: ").append(s.version == null ? "—" : s.version);
+            if (s.error != null) t.append("\n").append(s.error);
+            infoText.setText(t);
+            if (!s.tempRaw.isEmpty()) diag.append("\nÚltimo aviso de temperatura: " + s.tempRaw);
+        });
+    }
+
+    private static String temp(int t) { return t == XrealMcu.NO_TEMP ? "—" : t + " °C"; }
 
     @Override protected void onResume() {
         super.onResume();
@@ -165,6 +272,9 @@ public class MainActivity extends Activity {
     }
 
     private void show(Dimmer.State s) {
+        int oldTotal = last != null ? last.total : -1;
+        last = s;
+        if (s.total != oldTotal) showCombos();
         if (s.bright >= 0) {
             brightBox.setVisibility(View.VISIBLE);
             brightValue.setText(Dimmer.brightName(s.bright));

@@ -22,6 +22,9 @@ import java.util.zip.CRC32;
  * Comandos del dimmer, sacados del firmware MCU 09.1.00.180 (Air 2 / Air 2 Pro):
  *   0xB0 leer cantidad de niveles, 0xB1 leer nivel actual, 0xB2 fijar nivel (1 byte, menor que la cantidad).
  * Brillo de la imagen (mismo firmware): 0x03 leer, 0x04 fijar (1 byte, 0..8; el firmware recorta a 8 lo que pase de 8).
+ * Datos: 0x15 número de serie (10 bytes guardados en el MCU), 0x26 versión del firmware (texto).
+ * Temperatura: no se pide; el firmware la manda sola en los avisos 0x6C02 y 0x6C12 (2 bytes LE, °C, promedio de 4 lecturas).
+ * Con la primera en 53 °C o la segunda en 43 °C los lentes apagan la pantalla por calor.
  */
 final class XrealMcu implements AutoCloseable {
     static final int VENDOR = 0x3318;
@@ -34,6 +37,10 @@ final class XrealMcu implements AutoCloseable {
     static final int MSG_BRIGHT_GET = 0x03;
     static final int MSG_BRIGHT_SET = 0x04;
     static final int BRIGHT_MAX = 8;
+    static final int MSG_GLASS_ID = 0x15;
+    static final int MSG_MCU_VERSION = 0x26;
+    static final int EV_TEMP1 = 0x6C02, EV_TEMP2 = 0x6C12;
+    static final int NO_TEMP = Integer.MIN_VALUE;
 
     private static final int HEAD = 0xFD;
     private static final int PACKET = 64;
@@ -45,6 +52,9 @@ final class XrealMcu implements AutoCloseable {
 
     /** Último intercambio en hexadecimal, para el diagnóstico en pantalla. */
     String lastTx = "", lastRx = "";
+    /** Últimas temperaturas recibidas en los avisos del firmware (NO_TEMP si todavía no llegó ninguna). */
+    int temp1 = NO_TEMP, temp2 = NO_TEMP;
+    String lastTemp = "";
 
     static UsbDevice find(UsbManager um) {
         for (UsbDevice d : um.getDeviceList().values())
@@ -93,6 +103,46 @@ final class XrealMcu implements AutoCloseable {
 
     void setBrightness(int value) throws Exception { request(MSG_BRIGHT_SET, new byte[] { (byte) value }); }
 
+    String glassId() throws Exception {
+        byte[] b = request(MSG_GLASS_ID, new byte[0]);
+        return printable(b) ? new String(b, "US-ASCII").trim() : hex(b, b.length);
+    }
+
+    String mcuVersion() throws Exception {
+        byte[] b = request(MSG_MCU_VERSION, new byte[0]);
+        int n = 0;
+        while (n < b.length && b[n] != 0) n++;
+        return new String(b, 0, n, "US-ASCII").trim();
+    }
+
+    /** Escucha los avisos de los lentes hasta tener las dos temperaturas o agotar el tiempo. */
+    void listenTemps(int ms) {
+        byte[] r = new byte[PACKET];
+        long end = SystemClock.elapsedRealtime() + ms;
+        while ((temp1 == NO_TEMP || temp2 == NO_TEMP) && SystemClock.elapsedRealtime() < end) {
+            int n = conn.bulkTransfer(in, r, r.length, 300);
+            if (n >= 22) event(r, n);
+        }
+    }
+
+    /** Toma las temperaturas de los avisos sueltos que llegan mientras se espera otra respuesta. */
+    private void event(byte[] r, int n) {
+        if ((r[0] & 0xFF) != HEAD) return;
+        int id = (r[15] & 0xFF) | (r[16] & 0xFF) << 8;
+        if (id != EV_TEMP1 && id != EV_TEMP2) return;
+        int dl = ((r[5] & 0xFF) | (r[6] & 0xFF) << 8) - 17;
+        int at = dl >= 3 ? 23 : 22; // con o sin byte de estado delante
+        if (at + 2 > n) return;
+        int t = (short) ((r[at] & 0xFF) | (r[at + 1] & 0xFF) << 8);
+        if (id == EV_TEMP1) temp1 = t; else temp2 = t;
+        lastTemp = hex(r, Math.min(n, 22 + Math.max(dl, 0)));
+    }
+
+    private static boolean printable(byte[] b) {
+        for (byte x : b) if (x != 0 && (x < 0x20 || x > 0x7E)) return false;
+        return true;
+    }
+
     /** Envía un comando y devuelve los datos de la respuesta (sin el byte de estado). */
     synchronized byte[] request(int msgid, byte[] data) throws Exception {
         drain();
@@ -109,7 +159,7 @@ final class XrealMcu implements AutoCloseable {
             int n = conn.bulkTransfer(in, r, r.length, 300);
             if (n < 22 || (r[0] & 0xFF) != HEAD) continue;
             int id = (r[15] & 0xFF) | (r[16] & 0xFF) << 8;
-            if (id != msgid) continue; // eventos sueltos de los lentes (botones, latidos)
+            if (id != msgid) { event(r, n); continue; } // avisos sueltos de los lentes (botones, temperatura)
             lastRx = hex(r, n);
             int len = (r[5] & 0xFF) | (r[6] & 0xFF) << 8;
             int status = r[22] & 0xFF;
@@ -124,7 +174,11 @@ final class XrealMcu implements AutoCloseable {
 
     private void drain() {
         byte[] r = new byte[PACKET];
-        for (int i = 0; i < 16; i++) if (conn.bulkTransfer(in, r, r.length, 5) <= 0) break;
+        for (int i = 0; i < 16; i++) {
+            int n = conn.bulkTransfer(in, r, r.length, 5);
+            if (n <= 0) break;
+            if (n >= 22) event(r, n);
+        }
     }
 
     static byte[] build(int msgid, byte[] data) {
