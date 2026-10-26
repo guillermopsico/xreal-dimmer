@@ -42,14 +42,6 @@
                 android:value="Pastilla flotante para manejar el dimmer de los lentes con la rueda del mouse" />
         </service>
 
-        <service android:name=".WheelAccess" android:exported="false"
-            android:label="Dimmer XREAL: tecla + rueda del mouse"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data android:name="android.accessibilityservice" android:resource="@xml/accesibilidad" />
-        </service>
 
         <service android:name=".DimTile" android:exported="true"
             android:label="Dimmer XREAL"

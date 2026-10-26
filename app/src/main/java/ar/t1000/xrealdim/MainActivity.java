@@ -29,8 +29,7 @@ public class MainActivity extends Activity {
             ACCENT = 0xFF4FA3E0, ERR = 0xFFE07A5F;
 
     private TextView status, detail, diag;
-    private Button wheel, keyBtn;
-    private TextView accState;
+    private Button wheel;
     private LinearLayout levels, brightBox;
     private TextView brightValue;
     private SeekBar brightBar;
@@ -106,16 +105,6 @@ public class MainActivity extends Activity {
         wheel.setOnClickListener(v -> toggleWheel());
         root.addView(wheel, lp(dp(8)));
 
-        root.addView(text("Tecla + rueda del mouse", 16, TEXT, true), lp(dp(24)));
-        accState = text("", 13, DIM, false);
-        root.addView(accState, lp(dp(4)));
-        keyBtn = button("", false);
-        keyBtn.setOnClickListener(v -> chooseKey());
-        root.addView(keyBtn, lp(dp(8)));
-        Button acc = button("Activar en Accesibilidad", false);
-        acc.setOnClickListener(v -> startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)));
-        root.addView(acc, lp(dp(8)));
-
         root.addView(text("Otras formas", 16, TEXT, true), lp(dp(24)));
         TextView keys = text("Rueda del mouse: activar la pastilla, poner el puntero encima y girar la rueda "
                 + "(hacia arriba oscurece, hacia abajo aclara; un clic pasa al nivel siguiente; se arrastra para moverla).\n\n"
@@ -150,29 +139,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(usb, f, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(usb, f);
         refresh(Dimmer.READ);
-        showAccess();
         wheel.setText(WheelService.running ? "Quitar la pastilla de la rueda del mouse" : "Mostrar la pastilla para la rueda del mouse");
-    }
-
-    private void showAccess() {
-        keyBtn.setText("Tecla: " + WheelAccess.NAMES[WheelAccess.choice(this)] + "  (tocar para cambiar)");
-        if (!WheelAccess.supported())
-            accState.setText("Este teléfono tiene Android " + Build.VERSION.RELEASE + "; hace falta Android 15 o más nuevo para leer la rueda sin bloquearla.");
-        else if (WheelAccess.connected)
-            accState.setText("Activo: mantener apretada la tecla y girar la rueda en cualquier lugar. Arriba oscurece, abajo aclara.");
-        else
-            accState.setText("Inactivo. Tocar «Activar en Accesibilidad», entrar en «Apps instaladas» → «Dimmer XREAL: tecla + rueda del mouse» y encenderlo. "
-                    + "Si Android dice que es un ajuste restringido: Ajustes → Apps → Dimmer XREAL → menú ⋮ → «Permitir ajustes restringidos».");
-    }
-
-    private void chooseKey() {
-        new android.app.AlertDialog.Builder(this)
-                .setTitle("Tecla que se mantiene apretada")
-                .setSingleChoiceItems(WheelAccess.NAMES, WheelAccess.choice(this), (d, which) -> {
-                    getSharedPreferences(WheelAccess.PREFS, MODE_PRIVATE).edit().putInt(WheelAccess.KEY, which).apply();
-                    d.dismiss();
-                    showAccess();
-                }).show();
     }
 
     private void toggleWheel() {
