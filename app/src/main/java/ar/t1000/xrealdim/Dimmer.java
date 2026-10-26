@@ -11,12 +11,14 @@ import android.os.Looper;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Operaciones del dimmer en un hilo aparte; el resultado vuelve en el hilo principal. */
+/** Operaciones del dimmer y del brillo en un hilo aparte; el resultado vuelve en el hilo principal. */
 final class Dimmer {
     static final String ACTION_PERMISSION = "ar.t1000.xrealdim.USB_PERMISSION";
 
     static final class State {
         int total = -1, level = -1;
+        /** Brillo de la imagen, 0..XrealMcu.BRIGHT_MAX; -1 si no se pudo leer. */
+        int bright = -1;
         String error, tx = "", rx = "";
         boolean needsPermission, missing;
     }
@@ -26,6 +28,8 @@ final class Dimmer {
     /** setTo < 0: READ solo lee, NEXT pasa al siguiente (da la vuelta), DARKER/LIGHTER suben o bajan uno
      *  (sin dar la vuelta); otro valor: fijar ese nivel. */
     static final int READ = -1, NEXT = -2, DARKER = -3, LIGHTER = -4;
+    /** Para el brillo: READ, BRIGHTER/DIMMER (uno más o uno menos, sin dar la vuelta) u otro valor (fijar ese brillo). */
+    static final int BRIGHTER = -5, DIMMER = -6;
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     /** Un solo hilo: los cambios se aplican en el orden en que se pidieron (importa al arrastrar la barra). */
@@ -34,10 +38,14 @@ final class Dimmer {
     /** Recibe todos los resultados (lo usa la pastilla flotante para mostrar el nivel al día). */
     static Done watcher;
 
-    static void run(Context ctx, int setTo, Done done) {
+    static void run(Context ctx, int setTo, Done done) { run(ctx, setTo, READ, done); }
+
+    static void bright(Context ctx, int setBright, Done done) { run(ctx, READ, setBright, done); }
+
+    private static void run(Context ctx, int setTo, int setBright, Done done) {
         Context app = ctx.getApplicationContext();
         WORKER.execute(() -> {
-            State s = work(app, setTo);
+            State s = work(app, setTo, setBright);
             MAIN.post(() -> {
                 if (done != null) done.done(s);
                 if (watcher != null && watcher != done) watcher.done(s);
@@ -45,7 +53,7 @@ final class Dimmer {
         });
     }
 
-    private static synchronized State work(Context ctx, int setTo) {
+    private static synchronized State work(Context ctx, int setTo, int setBright) {
         State s = new State();
         UsbManager um = ctx.getSystemService(UsbManager.class);
         UsbDevice dev = XrealMcu.find(um);
@@ -70,6 +78,15 @@ final class Dimmer {
                     mcu.setEcLevel(setTo);
                     s.level = mcu.ecLevel();
                 }
+                s.bright = mcu.brightness();
+                if (setBright == BRIGHTER) setBright = Math.min(s.bright + 1, XrealMcu.BRIGHT_MAX);
+                else if (setBright == DIMMER) setBright = Math.max(s.bright - 1, 0);
+                if (setBright == s.bright) setBright = READ;
+                if (setBright >= 0) {
+                    if (setBright > XrealMcu.BRIGHT_MAX) throw new Exception("Brillo fuera de rango");
+                    mcu.setBrightness(setBright);
+                    s.bright = mcu.brightness();
+                }
             } finally {
                 s.tx = mcu.lastTx; s.rx = mcu.lastRx;
             }
@@ -86,6 +103,11 @@ final class Dimmer {
         Intent i = new Intent(ACTION_PERMISSION).setPackage(ctx.getPackageName());
         PendingIntent pi = PendingIntent.getBroadcast(ctx, 0, i, PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         um.requestPermission(dev, pi);
+    }
+
+    static String brightName(int b) {
+        if (b < 0) return "—";
+        return "Brillo " + b + " de " + XrealMcu.BRIGHT_MAX;
     }
 
     static String name(int level, int total) {

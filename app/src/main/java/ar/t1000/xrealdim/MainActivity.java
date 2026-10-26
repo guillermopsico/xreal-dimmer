@@ -21,6 +21,7 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.TextView;
 
 public class MainActivity extends Activity {
@@ -30,7 +31,9 @@ public class MainActivity extends Activity {
     private TextView status, detail, diag;
     private Button wheel, keyBtn;
     private TextView accState;
-    private LinearLayout levels;
+    private LinearLayout levels, brightBox;
+    private TextView brightValue;
+    private SeekBar brightBar;
     private boolean busy;
 
     private final BroadcastReceiver usb = new BroadcastReceiver() {
@@ -48,7 +51,7 @@ public class MainActivity extends Activity {
         root.setPadding(pad, dp(28), pad, pad);
 
         root.addView(text("Dimmer XREAL", 24, TEXT, true));
-        root.addView(text("Oscurecimiento electrocrómico de los Air 2 Pro", 14, DIM, false));
+        root.addView(text("Oscurecimiento electrocrómico y brillo de la imagen de los Air 2 Pro", 14, DIM, false));
 
         LinearLayout card = card();
         status = text("Buscando lentes…", 20, TEXT, true);
@@ -60,6 +63,36 @@ public class MainActivity extends Activity {
         levels = new LinearLayout(this);
         levels.setOrientation(LinearLayout.HORIZONTAL);
         root.addView(levels, lp(dp(16)));
+
+        brightBox = card();
+        brightBox.addView(text("Brillo de la imagen", 14, DIM, false));
+        brightValue = text("", 20, TEXT, true);
+        brightBox.addView(brightValue);
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        Button less = button("−", false);
+        less.setOnClickListener(v -> setBright(Dimmer.DIMMER));
+        row.addView(less, new LinearLayout.LayoutParams(dp(52), dp(48)));
+        brightBar = new SeekBar(this);
+        brightBar.setMax(XrealMcu.BRIGHT_MAX);
+        brightBar.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        brightBar.setThumbTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        brightBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar sb, int p, boolean user) {
+                if (!user) return;
+                brightValue.setText(Dimmer.brightName(p));
+                setBright(p);
+            }
+            @Override public void onStartTrackingTouch(SeekBar sb) {}
+            @Override public void onStopTrackingTouch(SeekBar sb) {}
+        });
+        row.addView(brightBar, new LinearLayout.LayoutParams(0, dp(48), 1));
+        Button more = button("+", false);
+        more.setOnClickListener(v -> setBright(Dimmer.BRIGHTER));
+        row.addView(more, new LinearLayout.LayoutParams(dp(52), dp(48)));
+        brightBox.addView(row, lp(dp(8)));
+        brightBox.setVisibility(View.GONE);
+        root.addView(brightBox, lp(dp(16)));
 
         Button again = button("Leer de nuevo", false);
         again.setOnClickListener(v -> refresh(Dimmer.READ));
@@ -88,7 +121,9 @@ public class MainActivity extends Activity {
                 + "(hacia arriba oscurece, hacia abajo aclara; un clic pasa al nivel siguiente; se arrastra para moverla).\n\n"
                 + "Key Mapper, Tasker o adb: acción «Intent» de tipo Broadcast con una de estas acciones:\n"
                 + "  ar.t1000.xrealdim.OSCURECER\n  ar.t1000.xrealdim.ACLARAR\n  ar.t1000.xrealdim.SIGUIENTE\n"
-                + "  ar.t1000.xrealdim.NIVEL (extra entero «nivel»)", 13, DIM, false);
+                + "  ar.t1000.xrealdim.NIVEL (extra entero «nivel»)\n"
+                + "  ar.t1000.xrealdim.BRILLO_MAS\n  ar.t1000.xrealdim.BRILLO_MENOS\n"
+                + "  ar.t1000.xrealdim.BRILLO (extra entero «brillo», 0 a " + XrealMcu.BRIGHT_MAX + ")", 13, DIM, false);
         keys.setTextIsSelectable(true);
         root.addView(keys, lp(dp(16)));
 
@@ -170,7 +205,19 @@ public class MainActivity extends Activity {
         });
     }
 
+    /** El brillo no usa «busy»: el hilo único aplica los cambios en orden mientras se arrastra la barra. */
+    private void setBright(int op) {
+        Dimmer.bright(this, op, this::show);
+    }
+
     private void show(Dimmer.State s) {
+        if (s.bright >= 0) {
+            brightBox.setVisibility(View.VISIBLE);
+            brightValue.setText(Dimmer.brightName(s.bright));
+            if (!brightBar.isPressed()) brightBar.setProgress(s.bright);
+        } else if (s.total < 0) {
+            brightBox.setVisibility(View.GONE);
+        }
         levels.removeAllViews();
         if (s.needsPermission) {
             status.setText("Lentes conectados");

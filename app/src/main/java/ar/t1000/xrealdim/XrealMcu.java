@@ -21,6 +21,7 @@ import java.util.zip.CRC32;
  *
  * Comandos del dimmer, sacados del firmware MCU 09.1.00.180 (Air 2 / Air 2 Pro):
  *   0xB0 leer cantidad de niveles, 0xB1 leer nivel actual, 0xB2 fijar nivel (1 byte, menor que la cantidad).
+ * Brillo de la imagen (mismo firmware): 0x03 leer, 0x04 fijar (1 byte, 0..8; el firmware recorta a 8 lo que pase de 8).
  */
 final class XrealMcu implements AutoCloseable {
     static final int VENDOR = 0x3318;
@@ -30,6 +31,9 @@ final class XrealMcu implements AutoCloseable {
     static final int MSG_EC_TOTAL = 0xB0;
     static final int MSG_EC_GET = 0xB1;
     static final int MSG_EC_SET = 0xB2;
+    static final int MSG_BRIGHT_GET = 0x03;
+    static final int MSG_BRIGHT_SET = 0x04;
+    static final int BRIGHT_MAX = 8;
 
     private static final int HEAD = 0xFD;
     private static final int PACKET = 64;
@@ -84,6 +88,10 @@ final class XrealMcu implements AutoCloseable {
     int ecLevel() throws Exception { return request(MSG_EC_GET, new byte[0])[0] & 0xFF; }
 
     void setEcLevel(int level) throws Exception { request(MSG_EC_SET, new byte[] { (byte) level }); }
+
+    int brightness() throws Exception { return request(MSG_BRIGHT_GET, new byte[0])[0] & 0xFF; }
+
+    void setBrightness(int value) throws Exception { request(MSG_BRIGHT_SET, new byte[] { (byte) value }); }
 
     /** Envía un comando y devuelve los datos de la respuesta (sin el byte de estado). */
     synchronized byte[] request(int msgid, byte[] data) throws Exception {

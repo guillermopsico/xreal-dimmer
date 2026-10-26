@@ -13,19 +13,34 @@ import android.widget.Toast;
  *   ar.t1000.xrealdim.ACLARAR     un nivel más claro
  *   ar.t1000.xrealdim.SIGUIENTE   nivel siguiente, dando la vuelta (como el botón de los lentes)
  *   ar.t1000.xrealdim.NIVEL       con el extra entero "nivel"
+ *   ar.t1000.xrealdim.BRILLO_MAS  brillo de la imagen un paso más alto
+ *   ar.t1000.xrealdim.BRILLO_MENOS brillo un paso más bajo
+ *   ar.t1000.xrealdim.BRILLO      con el extra entero "brillo" (0 a 8)
  */
 public class Remote extends BroadcastReceiver {
     static final String PKG = "ar.t1000.xrealdim.";
 
     @Override public void onReceive(Context ctx, Intent i) {
         String a = i.getAction() == null ? "" : i.getAction();
+        Context app = ctx.getApplicationContext();
+        int b = Dimmer.READ;
+        if (a.equals(PKG + "BRILLO_MAS")) b = Dimmer.BRIGHTER;
+        else if (a.equals(PKG + "BRILLO_MENOS")) b = Dimmer.DIMMER;
+        else if (a.equals(PKG + "BRILLO")) b = i.getIntExtra("brillo", Dimmer.READ);
+        if (b != Dimmer.READ || a.equals(PKG + "BRILLO")) {
+            PendingResult pr = goAsync();
+            Dimmer.bright(app, b, s -> {
+                Toast.makeText(app, s.bright < 0 ? "Dimmer XREAL: " + s.error : Dimmer.brightName(s.bright), Toast.LENGTH_SHORT).show();
+                pr.finish();
+            });
+            return;
+        }
         int op;
         if (a.equals(PKG + "OSCURECER")) op = Dimmer.DARKER;
         else if (a.equals(PKG + "ACLARAR")) op = Dimmer.LIGHTER;
         else if (a.equals(PKG + "SIGUIENTE")) op = Dimmer.NEXT;
         else if (a.equals(PKG + "NIVEL")) op = i.getIntExtra("nivel", Dimmer.READ);
         else return;
-        Context app = ctx.getApplicationContext();
         PendingResult pr = goAsync();
         Dimmer.run(app, op, s -> {
             String msg = s.error != null && s.total < 0 ? "Dimmer XREAL: " + s.error

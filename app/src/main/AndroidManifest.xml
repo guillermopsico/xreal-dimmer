@@ -30,6 +30,9 @@
                 <action android:name="ar.t1000.xrealdim.ACLARAR" />
                 <action android:name="ar.t1000.xrealdim.SIGUIENTE" />
                 <action android:name="ar.t1000.xrealdim.NIVEL" />
+                <action android:name="ar.t1000.xrealdim.BRILLO_MAS" />
+                <action android:name="ar.t1000.xrealdim.BRILLO_MENOS" />
+                <action android:name="ar.t1000.xrealdim.BRILLO" />
             </intent-filter>
         </receiver>
 

@@ -20,6 +20,7 @@ import android.widget.TextView;
 /**
  * Acceso del panel rápido: un toque abre una barra deslizante sobre el menú, como la del brillo.
  * Cada posición de la barra es un nivel del dimmer; el cambio se aplica al soltar o al moverla.
+ * Debajo va una segunda barra con el brillo de la imagen.
  */
 public class DimTile extends TileService {
     private static final int CARD = 0xFF1B2128, TEXT = 0xFFE8ECF0, DIM = 0xFF8A96A3, ACCENT = 0xFF4FA3E0;
@@ -72,6 +73,8 @@ public class DimTile extends TileService {
         ends.addView(label("Oscuro", Gravity.END), new LinearLayout.LayoutParams(0, -2, 1));
         box.addView(ends);
 
+        if (s.bright >= 0) addBrightBar(box, s.bright);
+
         final int[] applied = { s.level };
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar sb, int p, boolean user) {
@@ -98,6 +101,44 @@ public class DimTile extends TileService {
             w.setLayout(Math.min(dp(420), getResources().getDisplayMetrics().widthPixels - dp(32)), -2);
         }
         showDialog(d);
+    }
+
+    private void addBrightBar(LinearLayout box, int bright) {
+        TextView value = new TextView(this);
+        value.setText(Dimmer.brightName(bright));
+        value.setTextColor(TEXT);
+        value.setTypeface(Typeface.DEFAULT_BOLD);
+        value.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        LinearLayout.LayoutParams vl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, -2);
+        vl.topMargin = dp(18);
+        box.addView(value, vl);
+
+        SeekBar bar = new SeekBar(this);
+        bar.setMax(XrealMcu.BRIGHT_MAX);
+        bar.setProgress(bright);
+        bar.setMinHeight(dp(36));
+        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        bar.setThumbTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48));
+        bl.topMargin = dp(10);
+        box.addView(bar, bl);
+
+        LinearLayout ends = new LinearLayout(this);
+        ends.addView(label("Menos brillo", Gravity.START), new LinearLayout.LayoutParams(0, -2, 1));
+        ends.addView(label("Más brillo", Gravity.END), new LinearLayout.LayoutParams(0, -2, 1));
+        box.addView(ends);
+
+        final int[] applied = { bright };
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar sb, int p, boolean user) {
+                value.setText(Dimmer.brightName(p));
+                if (!user || p == applied[0]) return;
+                applied[0] = p;
+                Dimmer.bright(DimTile.this, p, r -> { if (r.error != null) value.setText(r.error); });
+            }
+            @Override public void onStartTrackingTouch(SeekBar sb) {}
+            @Override public void onStopTrackingTouch(SeekBar sb) {}
+        });
     }
 
     private TextView label(String s, int gravity) {
