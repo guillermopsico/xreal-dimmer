@@ -30,6 +30,14 @@
             </intent-filter>
         </receiver>
 
+        <!-- Órdenes del reloj (ver WearListener.java) -->
+        <service android:name=".WearListener" android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/xreal" />
+            </intent-filter>
+        </service>
+
         <!-- Control desde Key Mapper / Tasker / adb (ver Remote.java) -->
         <receiver android:name=".Remote" android:exported="true">
             <intent-filter>

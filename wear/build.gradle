@@ -1,0 +1,15 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'ar.t1000.xrealdim.wear'
+    compileSdk 34
+    defaultConfig {
+        // Mismo applicationId (y misma firma) que la app del teléfono: así Wear OS deja que se hablen.
+        applicationId 'ar.t1000.xrealdim'
+        minSdk 30
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies { implementation 'com.google.android.gms:play-services-wearable:18.2.0' }
