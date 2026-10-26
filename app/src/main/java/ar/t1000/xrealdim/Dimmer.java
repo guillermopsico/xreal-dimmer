@@ -64,12 +64,17 @@ final class Dimmer {
         });
     }
 
+    /** Último brillo fijado desde la app mientras los lentes siguen conectados (-1: ninguno).
+     *  Hace falta porque 0x03 devuelve el brillo guardado en la memoria de los lentes, no el que se acaba de poner. */
+    private static int knownBright = -1;
+
     private static synchronized State work(Context ctx, int setTo, int setBright, boolean info) {
         State s = new State();
         UsbManager um = ctx.getSystemService(UsbManager.class);
         UsbDevice dev = XrealMcu.find(um);
         if (dev == null) {
             s.missing = true;
+            knownBright = -1;
             UsbDevice other = XrealMcu.findAnyXreal(um);
             s.error = other == null ? "No hay lentes XREAL conectados"
                     : String.format("Lentes XREAL conectados (producto 0x%04X), pero no son Air 2 Pro", other.getProductId());
@@ -89,14 +94,13 @@ final class Dimmer {
                     mcu.setEcLevel(setTo);
                     s.level = mcu.ecLevel();
                 }
-                s.bright = mcu.brightness();
+                s.bright = knownBright >= 0 ? knownBright : mcu.brightness();
                 if (setBright == BRIGHTER) setBright = Math.min(s.bright + 1, XrealMcu.BRIGHT_MAX);
                 else if (setBright == DIMMER) setBright = Math.max(s.bright - 1, 0);
-                if (setBright == s.bright) setBright = READ;
                 if (setBright >= 0) {
                     if (setBright > XrealMcu.BRIGHT_MAX) throw new Exception("Brillo fuera de rango");
                     mcu.setBrightness(setBright);
-                    s.bright = mcu.brightness();
+                    s.bright = knownBright = setBright;
                 }
                 if (info) {
                     s.serial = mcu.glassId();

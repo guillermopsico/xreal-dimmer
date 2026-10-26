@@ -99,6 +99,9 @@ public class MainActivity extends Activity {
         autoSw.setTextColor(TEXT);
         autoSw.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         autoSw.setChecked(Combos.auto(this));
+        int[][] st = { { android.R.attr.state_checked }, {} };
+        autoSw.setThumbTintList(new android.content.res.ColorStateList(st, new int[] { ACCENT, 0xFF8A96A3 }));
+        autoSw.setTrackTintList(new android.content.res.ColorStateList(st, new int[] { 0x804FA3E0, 0xFF3A434E }));
         autoSw.setOnCheckedChangeListener((v, on) -> Combos.setAuto(this, on));
         comboBox.addView(autoSw, lp(dp(12)));
         comboBox.addView(text("Tocar el nombre aplica la combinación. «Guardar» la reemplaza por el dimmer y el brillo actuales; "
@@ -172,14 +175,16 @@ public class MainActivity extends Activity {
             final int k = i;
             Combos.Combo c = Combos.get(this, i);
             LinearLayout row = new LinearLayout(this);
-            Button use = fit(button(c.name + "\n" + Combos.describe(c, total), i == sel), 2);
+            Button use = button(c.name + "\n" + Combos.describe(c, total), i == sel);
             if (i != sel) inCard(use);
+            use.setPadding(dp(8), dp(10), dp(8), dp(10));
+            use.setMinHeight(dp(64));
             use.setOnClickListener(v -> Combos.apply(this, k, st -> { show(st); showCombos(); }));
             use.setOnLongClickListener(v -> { renameCombo(k); return true; });
-            row.addView(use, new LinearLayout.LayoutParams(0, dp(64), 1));
+            row.addView(use, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
             Button save = fit(inCard(button("Guardar", false)), 1);
             save.setOnClickListener(v -> saveCombo(k));
-            LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(dp(92), dp(64));
+            LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(dp(92), LinearLayout.LayoutParams.MATCH_PARENT);
             sl.leftMargin = dp(8);
             row.addView(save, sl);
             LinearLayout.LayoutParams rl = lp(i > 0 ? dp(8) : 0);
