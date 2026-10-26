@@ -25,12 +25,14 @@ import android.widget.TextView;
 
 public class MainActivity extends Activity {
     private static final int BG = 0xFF101418, CARD = 0xFF1B2128, TEXT = 0xFFE8ECF0, DIM = 0xFF8A96A3,
-            ACCENT = 0xFF4FA3E0, ERR = 0xFFE07A5F;
+            ACCENT = 0xFF4FA3E0, ERR = 0xFFE07A5F, BTN = 0xFF2A323C;
 
     private TextView status, detail, diag;
     private Button wheel;
     private LinearLayout levels, brightBox, brightBtns;
-    private TextView brightValue, infoText;
+    private TextView brightValue, infoText, tempLine;
+    /** Últimas temperaturas que llegaron (se muestran arriba aunque la lectura siguiente no traiga avisos). */
+    private int temp1 = XrealMcu.NO_TEMP, temp2 = XrealMcu.NO_TEMP;
     private LinearLayout combos;
     private android.widget.Switch autoSw;
     /** Último estado leído: «Guardar» copia de acá el nivel y el brillo actuales. */
@@ -59,6 +61,9 @@ public class MainActivity extends Activity {
         detail = text("", 14, DIM, false);
         card.addView(status);
         card.addView(detail);
+        tempLine = text("", 14, DIM, false);
+        tempLine.setVisibility(View.GONE);
+        card.addView(tempLine, lp(dp(6)));
         root.addView(card, lp(dp(20)));
 
         levels = new LinearLayout(this);
@@ -72,10 +77,10 @@ public class MainActivity extends Activity {
         brightBtns = new LinearLayout(this);
         brightBox.addView(brightBtns, lp(dp(12)));
         LinearLayout row = new LinearLayout(this);
-        Button less = button("− Menos brillo", false);
+        Button less = fit(inCard(button("− Menos brillo", false)), 1);
         less.setOnClickListener(v -> setBright(Dimmer.DIMMER));
         row.addView(less, new LinearLayout.LayoutParams(0, dp(52), 1));
-        Button more = button("Más brillo +", false);
+        Button more = fit(inCard(button("Más brillo +", false)), 1);
         more.setOnClickListener(v -> setBright(Dimmer.BRIGHTER));
         LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(0, dp(52), 1);
         ml.leftMargin = dp(8);
@@ -103,9 +108,9 @@ public class MainActivity extends Activity {
 
         LinearLayout infoBox = card();
         infoBox.addView(text("Datos de los lentes", 14, DIM, false));
-        infoText = text("Tocar «Leer datos» (tarda unos segundos: la temperatura la mandan los lentes cada tanto).", 14, TEXT, false);
+        infoText = text("Leyendo… (tarda unos segundos: la temperatura la mandan los lentes cada tanto)", 14, TEXT, false);
         infoBox.addView(infoText, lp(dp(6)));
-        Button readInfo = button("Leer datos", false);
+        Button readInfo = inCard(button("Leer datos", false));
         readInfo.setOnClickListener(v -> readInfo());
         infoBox.addView(readInfo, lp(dp(10)));
         root.addView(infoBox, lp(dp(16)));
@@ -167,15 +172,14 @@ public class MainActivity extends Activity {
             final int k = i;
             Combos.Combo c = Combos.get(this, i);
             LinearLayout row = new LinearLayout(this);
-            Button use = button(c.name + "\n" + Combos.describe(c, total), i == sel);
-            use.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            Button use = fit(button(c.name + "\n" + Combos.describe(c, total), i == sel), 2);
+            if (i != sel) inCard(use);
             use.setOnClickListener(v -> Combos.apply(this, k, st -> { show(st); showCombos(); }));
             use.setOnLongClickListener(v -> { renameCombo(k); return true; });
-            row.addView(use, new LinearLayout.LayoutParams(0, dp(60), 1));
-            Button save = button("Guardar", false);
-            save.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            row.addView(use, new LinearLayout.LayoutParams(0, dp(64), 1));
+            Button save = fit(inCard(button("Guardar", false)), 1);
             save.setOnClickListener(v -> saveCombo(k));
-            LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(dp(92), dp(60));
+            LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(dp(92), dp(64));
             sl.leftMargin = dp(8);
             row.addView(save, sl);
             LinearLayout.LayoutParams rl = lp(i > 0 ? dp(8) : 0);
@@ -233,6 +237,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(usb, f, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(usb, f);
         refresh(Dimmer.READ);
+        readInfo(); // la temperatura llega sola cada tanto: se escucha unos segundos al abrir
         wheel.setText(WheelService.running ? "Quitar la pastilla de la rueda del mouse" : "Mostrar la pastilla para la rueda del mouse");
     }
 
@@ -274,6 +279,12 @@ public class MainActivity extends Activity {
     private void show(Dimmer.State s) {
         int oldTotal = last != null ? last.total : -1;
         last = s;
+        if (s.temp1 != XrealMcu.NO_TEMP) temp1 = s.temp1;
+        if (s.temp2 != XrealMcu.NO_TEMP) temp2 = s.temp2;
+        if (s.missing) temp1 = temp2 = XrealMcu.NO_TEMP;
+        boolean hasTemp = temp1 != XrealMcu.NO_TEMP || temp2 != XrealMcu.NO_TEMP;
+        tempLine.setVisibility(hasTemp ? View.VISIBLE : View.GONE);
+        if (hasTemp) tempLine.setText("Temperatura de los lentes: " + temp(temp1) + " y " + temp(temp2));
         if (s.total != oldTotal) showCombos();
         if (s.bright >= 0) {
             brightBox.setVisibility(View.VISIBLE);
@@ -281,8 +292,8 @@ public class MainActivity extends Activity {
             brightBtns.removeAllViews();
             for (int i = 0; i <= XrealMcu.BRIGHT_MAX; i++) {
                 final int b = i;
-                Button btn = button(String.valueOf(i), i == s.bright);
-                btn.setPadding(0, 0, 0, 0);
+                Button btn = fit(button(String.valueOf(i), i == s.bright), 1);
+                if (i != s.bright) inCard(btn);
                 btn.setOnClickListener(v -> setBright(b));
                 LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, dp(48), 1);
                 if (i > 0) l.leftMargin = dp(4);
@@ -310,7 +321,7 @@ public class MainActivity extends Activity {
             detail.setTextColor(s.error != null ? ERR : DIM);
             for (int i = 0; i < s.total; i++) {
                 final int lv = i;
-                Button btn = button(Dimmer.name(i, s.total), i == s.level);
+                Button btn = fit(button(Dimmer.name(i, s.total), i == s.level), 1);
                 btn.setOnClickListener(v -> refresh(lv));
                 LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, dp(56), 1);
                 if (i > 0) l.leftMargin = dp(8);
@@ -352,6 +363,23 @@ public class MainActivity extends Activity {
         g.setCornerRadius(dp(14));
         b.setBackground(g);
         b.setStateListAnimator(null);
+        return b;
+    }
+
+    /** Botón dentro de una tarjeta: fondo más claro para que se distinga de la tarjeta. */
+    private Button inCard(Button b) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(BTN);
+        g.setCornerRadius(dp(14));
+        b.setBackground(g);
+        return b;
+    }
+
+    /** Botón de alto fijo: achica la letra hasta que el texto entre en esas líneas (con la letra grande del sistema se cortaba). */
+    private Button fit(Button b, int lines) {
+        b.setPadding(dp(4), 0, dp(4), 0);
+        b.setMaxLines(lines);
+        b.setAutoSizeTextTypeUniformWithConfiguration(9, 15, 1, TypedValue.COMPLEX_UNIT_SP);
         return b;
     }
 
