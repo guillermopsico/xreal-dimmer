@@ -287,6 +287,21 @@ public class MainActivity extends Activity {
         wheel.setText("Quitar la pastilla de la rueda del mouse");
     }
 
+    /**
+     * Los lentes traen micrófono: sin el permiso de micrófono Android oculta la casilla
+     * «Abrir siempre» y el permiso USB se pierde al desconectarlos. Con él, queda fijo.
+     */
+    private void askUsb() {
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != 0)
+            requestPermissions(new String[] { android.Manifest.permission.RECORD_AUDIO }, 2);
+        else Dimmer.requestPermission(this);
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(code, perms, res);
+        if (code == 2) Dimmer.requestPermission(this);
+    }
+
     @Override protected void onPause() {
         super.onPause();
         unregisterReceiver(usb);
@@ -339,7 +354,7 @@ public class MainActivity extends Activity {
             status.setTextColor(TEXT);
             detail.setText("Hace falta el permiso para controlarlos.");
             Button p = button("Dar permiso", true);
-            p.setOnClickListener(v -> Dimmer.requestPermission(this));
+            p.setOnClickListener(v -> askUsb());
             levels.addView(p, new LinearLayout.LayoutParams(0, dp(52), 1));
         } else if (s.error != null && s.total < 0) {
             status.setText(s.missing ? "Sin lentes" : "No se pudo leer el dimmer");
