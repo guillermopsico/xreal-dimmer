@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Estilo de «Dónde Está mi Auto»: dibujo de líneas blancas finas sobre el degradé violeta de marca.
+     Anteojos con la lente izquierda clara y la derecha oscurecida (dimmer) y un sol arriba (brillo). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Sol -->
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.7" android:pathData="M49.6,33a4.4,4.4 0,1 0,8.8 0a4.4,4.4 0,1 0,-8.8 0"/>
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.7" android:strokeLineCap="round" android:pathData="M61.00,33.00L64.00,33.00M58.95,37.95L61.07,40.07M54.00,40.00L54.00,43.00M49.05,37.95L46.93,40.07M47.00,33.00L44.00,33.00M49.05,28.05L46.93,25.93M54.00,26.00L54.00,23.00M58.95,28.05L61.07,25.93"/>
+    <!-- Lente derecha oscurecida -->
+    <path android:fillColor="#D92A1F8C" android:pathData="M84.5,50 L57.5,50 C57.5,56.5 59.5,61.8 65,63.6 C70,65.2 77.5,65.2 81,62.6 C84,60.4 84.5,55 84.5,50 Z"/>
+    <!-- Reflejo en la lente clara -->
+    <path android:strokeColor="#99FFFFFF" android:strokeWidth="1.2" android:strokeLineCap="round" android:pathData="M28.5,53.5L33.5,58.5M31.5,53L35,56.5"/>
+    <!-- Contorno de las lentes, marco superior y puente -->
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.9" android:strokeLineJoin="round" android:pathData="M23.5,50 L50.5,50 C50.5,56.5 48.5,61.8 43,63.6 C38,65.2 30.5,65.2 27,62.6 C24,60.4 23.5,55 23.5,50 ZM84.5,50 L57.5,50 C57.5,56.5 59.5,61.8 65,63.6 C70,65.2 77.5,65.2 81,62.6 C84,60.4 84.5,55 84.5,50 Z"/>
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M20.5,48.6 L50.5,48.6 Q54,46.2 57.5,48.6 L87.5,48.6"/>
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.7" android:strokeLineCap="round" android:pathData="M20.5,48.6 L17.5,50.2 M87.5,48.6 L90.5,50.2"/>
+</vector>

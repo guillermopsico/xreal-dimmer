@@ -5,7 +5,7 @@
 
     <application
         android:label="Dimmer XREAL"
-        android:icon="@drawable/ic_launcher"
+        android:icon="@mipmap/ic_launcher"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
         <!-- Necesita la app del teléfono: los lentes van enchufados ahí -->
         <meta-data android:name="com.google.android.wearable.standalone" android:value="false" />
