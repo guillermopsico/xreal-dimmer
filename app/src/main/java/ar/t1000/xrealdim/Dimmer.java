@@ -80,6 +80,7 @@ final class Dimmer {
             MAIN.post(() -> {
                 if (done != null) done.done(s);
                 if (watcher != null && watcher != done) watcher.done(s);
+                Widget.show(app, s);
             });
         });
     }

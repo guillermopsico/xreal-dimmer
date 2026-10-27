@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget: estado arriba, dimmer y brillo con − / +, abajo las combinaciones y apagar la imagen -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="10dp"
+    android:background="@drawable/widget_bg">
+
+    <TextView android:id="@+id/w_status"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Dimmer XREAL · tocar para leer"
+        android:textColor="#FFE8ECF0" android:textSize="13sp" android:textStyle="bold"
+        android:maxLines="1" android:ellipsize="end" android:paddingBottom="6dp" />
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:orientation="horizontal">
+        <Button android:id="@+id/w_dim_less" style="@style/WBtn" android:text="−" />
+        <TextView android:id="@+id/w_dim" style="@style/WVal" android:text="Dimmer" />
+        <Button android:id="@+id/w_dim_more" style="@style/WBtn" android:text="+" />
+        <View android:layout_width="10dp" android:layout_height="1dp" />
+        <Button android:id="@+id/w_bri_less" style="@style/WBtn" android:text="−" />
+        <TextView android:id="@+id/w_bri" style="@style/WVal" android:text="Brillo" />
+        <Button android:id="@+id/w_bri_more" style="@style/WBtn" android:text="+" />
+    </LinearLayout>
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:orientation="horizontal" android:paddingTop="6dp">
+        <Button android:id="@+id/w_c0" style="@style/WWide" android:text="Película" />
+        <Button android:id="@+id/w_c1" style="@style/WWide" android:text="Calle" />
+        <Button android:id="@+id/w_c2" style="@style/WWide" android:text="Noche" />
+        <Button android:id="@+id/w_screen" style="@style/WWide" android:text="Apagar" />
+    </LinearLayout>
+</LinearLayout>

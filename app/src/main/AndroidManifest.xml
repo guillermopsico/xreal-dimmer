@@ -32,6 +32,14 @@
             </intent-filter>
         </receiver>
 
+        <!-- Widget de escritorio (ver Widget.java) -->
+        <receiver android:name=".Widget" android:exported="false" android:label="Dimmer XREAL">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info" />
+        </receiver>
+
         <!-- Órdenes del reloj (ver WearListener.java) -->
         <service android:name=".WearListener" android:exported="true">
             <intent-filter>

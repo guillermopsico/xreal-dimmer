@@ -21,12 +21,14 @@ final class Black {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static View view;
     private static WindowManager wm;
+    private static Context app;
 
     static boolean showing() { return view != null; }
 
     /** Pone la capa en la pantalla de los lentes; devuelve el error, o null si quedó puesta. */
     static String show(Context ctx) {
         if (view != null) return null;
+        app = ctx.getApplicationContext();
         if (!android.provider.Settings.canDrawOverlays(ctx)) return "Falta el permiso «Mostrar sobre otras apps»";
         Display d = glasses(ctx);
         if (d == null) return "No hay imagen en los lentes";
@@ -61,6 +63,7 @@ final class Black {
         }
         view = v;
         v.requestFocus();
+        Widget.draw(app);
         return null;
     }
 
@@ -70,6 +73,7 @@ final class Black {
             try { wm.removeView(view); } catch (RuntimeException ignored) {}
             view = null;
             if (changed != null) changed.run();
+            Widget.draw(app);
         });
     }
 
