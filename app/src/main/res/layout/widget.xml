@@ -19,8 +19,8 @@
         <Button android:id="@+id/w_dim_less" style="@style/WBtn" android:text="−" />
         <TextView android:id="@+id/w_dim" style="@style/WVal" android:text="Dimmer" />
         <Button android:id="@+id/w_dim_more" style="@style/WBtn" android:text="+" />
-        <View android:layout_width="10dp" android:layout_height="1dp" />
-        <Button android:id="@+id/w_bri_less" style="@style/WBtn" android:text="−" />
+        <Button android:id="@+id/w_bri_less" style="@style/WBtn" android:text="−"
+            android:layout_marginStart="10dp" />
         <TextView android:id="@+id/w_bri" style="@style/WVal" android:text="Brillo" />
         <Button android:id="@+id/w_bri_more" style="@style/WBtn" android:text="+" />
     </LinearLayout>
