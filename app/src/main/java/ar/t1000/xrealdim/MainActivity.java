@@ -71,7 +71,7 @@ public class MainActivity extends Activity {
         root.addView(levels, lp(dp(16)));
 
         screenBtn = fit(button("", false), 1);
-        screenBtn.setOnClickListener(v -> Dimmer.screen(this, last != null && last.screenOff, this::show));
+        screenBtn.setOnClickListener(v -> toggleBlack());
         screenBtn.setVisibility(View.GONE);
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(52));
         sl.topMargin = dp(8);
@@ -271,6 +271,7 @@ public class MainActivity extends Activity {
         f.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(usb, f, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(usb, f);
+        Black.changed = () -> { if (last != null) show(last); };
         refresh(Dimmer.READ);
         readInfo();
         listening = true;
@@ -294,6 +295,20 @@ public class MainActivity extends Activity {
         wheel.setText("Quitar la pastilla de la rueda del mouse");
     }
 
+    /** Tapa o destapa la imagen de los lentes con la capa negra (ver Black). */
+    private void toggleBlack() {
+        if (Black.showing()) { Black.hide(); return; }
+        if (!android.provider.Settings.canDrawOverlays(this)) {
+            detail.setText("Dar el permiso «Mostrar sobre otras apps» y volver.");
+            startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    android.net.Uri.parse("package:" + getPackageName())));
+            return;
+        }
+        String err = Black.show(this);
+        if (err != null) detail.setText(err);
+        if (last != null) show(last);
+    }
+
     /**
      * Los lentes traen micrófono: sin el permiso de micrófono Android oculta la casilla
      * «Abrir siempre» y el permiso USB se pierde al desconectarlos. Con él, queda fijo.
@@ -311,6 +326,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onPause() {
         super.onPause();
+        Black.changed = null;
         unregisterReceiver(usb);
         listening = false;
         ticks.removeCallbacksAndMessages(null);
@@ -358,13 +374,13 @@ public class MainActivity extends Activity {
         boolean connected = s.total > 0;
         screenBtn.setVisibility(connected ? View.VISIBLE : View.GONE);
         if (connected) {
-            screenBtn.setText(s.screenOff ? "Prender la imagen de los lentes" : "Apagar la imagen de los lentes");
+            screenBtn.setText(Black.showing() ? "Prender la imagen de los lentes" : "Apagar la imagen de los lentes");
             // Apagada: botón de acento, para que se note que hay que prenderla
             GradientDrawable g = new GradientDrawable();
-            g.setColor(s.screenOff ? ACCENT : CARD);
+            g.setColor(Black.showing() ? ACCENT : CARD);
             g.setCornerRadius(dp(14));
             screenBtn.setBackground(g);
-            screenBtn.setTextColor(s.screenOff ? Color.WHITE : TEXT);
+            screenBtn.setTextColor(Black.showing() ? Color.WHITE : TEXT);
         }
         levels.removeAllViews();
         if (s.needsPermission) {
@@ -381,7 +397,7 @@ public class MainActivity extends Activity {
         } else {
             status.setText(Dimmer.name(s.level, s.total));
             status.setTextColor(TEXT);
-            detail.setText(s.error != null ? s.error : s.screenOff ? "Imagen apagada" : "Nivel " + s.level + " de " + (s.total - 1) + " (" + s.total + " niveles)");
+            detail.setText(s.error != null ? s.error : Black.showing() ? "Imagen apagada" : "Nivel " + s.level + " de " + (s.total - 1) + " (" + s.total + " niveles)");
             detail.setTextColor(s.error != null ? ERR : DIM);
             for (int i = 0; i < s.total; i++) {
                 final int lv = i;

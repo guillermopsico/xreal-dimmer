@@ -50,6 +50,7 @@
                 <action android:name="ar.t1000.xrealdim.BRILLO_MAS" />
                 <action android:name="ar.t1000.xrealdim.BRILLO_MENOS" />
                 <action android:name="ar.t1000.xrealdim.BRILLO" />
+                <action android:name="ar.t1000.xrealdim.CRUDO" />
             </intent-filter>
         </receiver>
 

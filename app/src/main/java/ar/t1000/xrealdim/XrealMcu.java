@@ -41,9 +41,6 @@ final class XrealMcu implements AutoCloseable {
     static final int BRIGHT_MAX = 8;
     static final int MSG_GLASS_ID = 0x15;
     static final int MSG_MCU_VERSION = 0x26;
-    /** Prende (1) o apaga (0) las dos pantallas OLED; dato de 4 bytes. Sacado del firmware 09.1.00.180
-     *  (despachador 0x1C874 → 0x235A8: «open oled 0x72» / «close oled 0x72»). No hay comando para leerlo. */
-    static final int MSG_OLED = 0x72;
     static final int EV_TEMP1 = 0x6C02, EV_TEMP2 = 0x6C12;
     static final int NO_TEMP = Integer.MIN_VALUE;
 
@@ -107,8 +104,6 @@ final class XrealMcu implements AutoCloseable {
     int brightness() throws Exception { return request(MSG_BRIGHT_GET, new byte[0])[0] & 0xFF; }
 
     void setBrightness(int value) throws Exception { request(MSG_BRIGHT_SET, new byte[] { (byte) value }); }
-
-    void setScreen(boolean on) throws Exception { request(MSG_OLED, new byte[] { (byte) (on ? 1 : 0), 0, 0, 0 }); }
 
     String glassId() throws Exception {
         byte[] b = request(MSG_GLASS_ID, new byte[0]);

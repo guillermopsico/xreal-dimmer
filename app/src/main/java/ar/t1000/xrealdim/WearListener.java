@@ -20,14 +20,20 @@ public class WearListener extends WearableListenerService {
         String node = e.getSourceNodeId();
         Dimmer.Done reply = s -> {
             String err = s.error == null ? "" : s.error.replace(';', ',');
-            String msg = Math.max(s.total, 0) + ";" + s.level + ";" + s.bright + ";" + err + ";" + (s.screenOff ? 1 : 0);
+            String msg = Math.max(s.total, 0) + ";" + s.level + ";" + s.bright + ";" + err + ";" + (Black.showing() ? 1 : 0);
             Wearable.getMessageClient(getApplicationContext()).sendMessage(node, STATE, msg.getBytes(StandardCharsets.UTF_8));
         };
         int v = -1;
         try { if (cmd.length() > 4) v = Integer.parseInt(cmd.substring(4)); } catch (NumberFormatException ignored) {}
         if (cmd.startsWith("dim=") && v >= 0) Dimmer.run(this, v, reply);
         else if (cmd.startsWith("bri=") && v >= 0) Dimmer.bright(this, v, reply);
-        else if (cmd.startsWith("pan=") && v >= 0) Dimmer.screen(this, v == 1, reply);
+        else if (cmd.startsWith("pan=") && v >= 0) {
+            // La capa negra se pone en el hilo principal; la respuesta lleva el error si no se pudo
+            String err = null;
+            if (v == 0) err = Black.show(this); else Black.hide();
+            String e2 = err;
+            Dimmer.run(this, Dimmer.READ, s -> { if (e2 != null) s.error = e2; reply.done(s); });
+        }
         else Dimmer.run(this, Dimmer.READ, reply);
     }
 }
