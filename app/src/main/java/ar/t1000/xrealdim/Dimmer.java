@@ -24,6 +24,8 @@ final class Dimmer {
         int temp1 = XrealMcu.NO_TEMP, temp2 = XrealMcu.NO_TEMP;
         String error, tx = "", rx = "";
         boolean needsPermission, missing;
+        /** La imagen quedó apagada desde la app (los lentes no informan si está prendida). */
+        boolean screenOff;
     }
 
     interface Done { void done(State s); }
@@ -49,7 +51,10 @@ final class Dimmer {
     static void apply(Context ctx, int level, int bright, Done done) { run(ctx, level, bright, done); }
 
     /** Además de leer el estado: número de serie y versión del firmware. */
-    static void info(Context ctx, Done done) { run(ctx, READ, READ, true, done); }
+    static void info(Context ctx, Done done) { run(ctx, READ, READ, true, -1, done); }
+
+    /** Apaga o prende la imagen de los lentes (las pantallas; el dimmer y el sonido siguen funcionando). */
+    static void screen(Context ctx, boolean on, Done done) { run(ctx, READ, READ, false, on ? 1 : 0, done); }
 
     /** Solo escucha 1 s los avisos de temperatura (llegan cada 20 s). En tramos cortos para no demorar los toques. */
     static void listen(Context ctx, Done done) {
@@ -71,12 +76,13 @@ final class Dimmer {
         });
     }
 
-    private static void run(Context ctx, int setTo, int setBright, Done done) { run(ctx, setTo, setBright, false, done); }
+    private static void run(Context ctx, int setTo, int setBright, Done done) { run(ctx, setTo, setBright, false, -1, done); }
 
-    private static void run(Context ctx, int setTo, int setBright, boolean info, Done done) {
+    /** screen: -1 no tocar la imagen, 0 apagarla, 1 prenderla. */
+    private static void run(Context ctx, int setTo, int setBright, boolean info, int screen, Done done) {
         Context app = ctx.getApplicationContext();
         WORKER.execute(() -> {
-            State s = work(app, setTo, setBright, info);
+            State s = work(app, setTo, setBright, info, screen);
             MAIN.post(() -> {
                 if (done != null) done.done(s);
                 if (watcher != null && watcher != done) watcher.done(s);
@@ -87,14 +93,17 @@ final class Dimmer {
     /** Último brillo fijado desde la app mientras los lentes siguen conectados (-1: ninguno).
      *  Hace falta porque 0x03 devuelve el brillo guardado en la memoria de los lentes, no el que se acaba de poner. */
     private static int knownBright = -1;
+    /** Imagen apagada desde la app; se olvida al desconectar (al volver a enchufarlos se prenden solos). */
+    private static boolean knownOff;
 
-    private static synchronized State work(Context ctx, int setTo, int setBright, boolean info) {
+    private static synchronized State work(Context ctx, int setTo, int setBright, boolean info, int screen) {
         State s = new State();
         UsbManager um = ctx.getSystemService(UsbManager.class);
         UsbDevice dev = XrealMcu.find(um);
         if (dev == null) {
             s.missing = true;
             knownBright = -1;
+            knownOff = false;
             UsbDevice other = XrealMcu.findAnyXreal(um);
             s.error = other == null ? "No hay lentes XREAL conectados"
                     : String.format("Lentes XREAL conectados (producto 0x%04X), pero no son Air 2 Pro", other.getProductId());
@@ -122,6 +131,11 @@ final class Dimmer {
                     mcu.setBrightness(setBright);
                     s.bright = knownBright = setBright;
                 }
+                if (screen >= 0) {
+                    mcu.setScreen(screen == 1);
+                    knownOff = screen == 0;
+                }
+                s.screenOff = knownOff;
                 if (info) {
                     s.serial = mcu.glassId();
                     s.version = mcu.mcuVersion();

@@ -28,7 +28,7 @@ public class MainActivity extends Activity {
             ACCENT = 0xFF4FA3E0, ERR = 0xFFE07A5F, BTN = 0xFF2A323C;
 
     private TextView status, detail, diag;
-    private Button wheel;
+    private Button wheel, screenBtn;
     private LinearLayout levels, brightBox, brightBtns;
     private TextView brightValue, infoText, tempLine;
     /** Últimas temperaturas que llegaron (se muestran arriba aunque la lectura siguiente no traiga avisos). */
@@ -69,6 +69,13 @@ public class MainActivity extends Activity {
         levels = new LinearLayout(this);
         levels.setOrientation(LinearLayout.HORIZONTAL);
         root.addView(levels, lp(dp(16)));
+
+        screenBtn = fit(button("", false), 1);
+        screenBtn.setOnClickListener(v -> Dimmer.screen(this, last != null && last.screenOff, this::show));
+        screenBtn.setVisibility(View.GONE);
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(52));
+        sl.topMargin = dp(8);
+        root.addView(screenBtn, sl);
 
         brightBox = card();
         brightBox.addView(text("Brillo de la imagen", 14, DIM, false));
@@ -348,6 +355,17 @@ public class MainActivity extends Activity {
         } else if (s.total < 0) {
             brightBox.setVisibility(View.GONE);
         }
+        boolean connected = s.total > 0;
+        screenBtn.setVisibility(connected ? View.VISIBLE : View.GONE);
+        if (connected) {
+            screenBtn.setText(s.screenOff ? "Prender la imagen de los lentes" : "Apagar la imagen de los lentes");
+            // Apagada: botón de acento, para que se note que hay que prenderla
+            GradientDrawable g = new GradientDrawable();
+            g.setColor(s.screenOff ? ACCENT : CARD);
+            g.setCornerRadius(dp(14));
+            screenBtn.setBackground(g);
+            screenBtn.setTextColor(s.screenOff ? Color.WHITE : TEXT);
+        }
         levels.removeAllViews();
         if (s.needsPermission) {
             status.setText("Lentes conectados");
@@ -363,7 +381,7 @@ public class MainActivity extends Activity {
         } else {
             status.setText(Dimmer.name(s.level, s.total));
             status.setTextColor(TEXT);
-            detail.setText(s.error != null ? s.error : "Nivel " + s.level + " de " + (s.total - 1) + " (" + s.total + " niveles)");
+            detail.setText(s.error != null ? s.error : s.screenOff ? "Imagen apagada" : "Nivel " + s.level + " de " + (s.total - 1) + " (" + s.total + " niveles)");
             detail.setTextColor(s.error != null ? ERR : DIM);
             for (int i = 0; i < s.total; i++) {
                 final int lv = i;

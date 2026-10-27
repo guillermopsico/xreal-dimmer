@@ -8,8 +8,8 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * Órdenes del reloj (app Dimmer XREAL de Wear OS), camino /xreal/cmd:
- *   leer · dim=N (nivel del dimmer) · bri=N (brillo 0 a 8)
- * Contesta al reloj por /xreal/estado con "total;nivel;brillo;error" (total 0 si no hay lentes).
+ *   leer · dim=N (nivel del dimmer) · bri=N (brillo 0 a 8) · pan=0 / pan=1 (apagar / prender la imagen)
+ * Contesta al reloj por /xreal/estado con "total;nivel;brillo;error;apagada" (total 0 si no hay lentes; apagada 1 o 0).
  */
 public class WearListener extends WearableListenerService {
     static final String CMD = "/xreal/cmd", STATE = "/xreal/estado";
@@ -20,13 +20,14 @@ public class WearListener extends WearableListenerService {
         String node = e.getSourceNodeId();
         Dimmer.Done reply = s -> {
             String err = s.error == null ? "" : s.error.replace(';', ',');
-            String msg = Math.max(s.total, 0) + ";" + s.level + ";" + s.bright + ";" + err;
+            String msg = Math.max(s.total, 0) + ";" + s.level + ";" + s.bright + ";" + err + ";" + (s.screenOff ? 1 : 0);
             Wearable.getMessageClient(getApplicationContext()).sendMessage(node, STATE, msg.getBytes(StandardCharsets.UTF_8));
         };
         int v = -1;
         try { if (cmd.length() > 4) v = Integer.parseInt(cmd.substring(4)); } catch (NumberFormatException ignored) {}
         if (cmd.startsWith("dim=") && v >= 0) Dimmer.run(this, v, reply);
         else if (cmd.startsWith("bri=") && v >= 0) Dimmer.bright(this, v, reply);
+        else if (cmd.startsWith("pan=") && v >= 0) Dimmer.screen(this, v == 1, reply);
         else Dimmer.run(this, Dimmer.READ, reply);
     }
 }

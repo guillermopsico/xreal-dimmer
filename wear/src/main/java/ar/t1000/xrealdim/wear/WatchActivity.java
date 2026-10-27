@@ -28,10 +28,11 @@ import java.util.List;
 /**
  * Control del dimmer y del brillo de los XREAL desde el reloj.
  * Los lentes están enchufados al teléfono: el reloj manda la orden a la app del teléfono
- * (camino /xreal/cmd) y ella contesta con el estado (camino /xreal/estado: "total;nivel;brillo;error").
+ * (camino /xreal/cmd) y ella contesta con el estado (camino /xreal/estado: "total;nivel;brillo;error;apagada").
  *
  * Dos filas, Dimmer y Brillo, con − y + grandes. La corona ajusta la fila marcada; tocar una fila la marca.
  * La pantalla cambia al instante y se corrige con la respuesta del teléfono.
+ * Abajo, un botón apaga o prende la imagen de los lentes.
  */
 public class WatchActivity extends Activity implements MessageClient.OnMessageReceivedListener {
     static final String CMD = "/xreal/cmd", STATE = "/xreal/estado";
@@ -41,13 +42,14 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
     private static final int REPLY_TIMEOUT_MS = 4000, SEND_DELAY_MS = 150;
 
     private final Handler main = new Handler(Looper.getMainLooper());
-    private TextView status, dimValue, brightValue;
+    private TextView status, dimValue, brightValue, screenBtn;
     private Dots dimDots, brightDots;
     private LinearLayout dimRow, brightRow;
     private FrameLayout frame;
 
     /** Estado mostrado. total < 0: todavía no se sabe. */
     private int total = -1, level = -1, bright = -1;
+    private boolean screenOff;
     /** Fila que mueve la corona: true = brillo. */
     private boolean crownOnBright = true;
     private float crownAcc;
@@ -85,6 +87,21 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
         LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(-1, dp(58));
         l2.topMargin = dp(6);
         col.addView(brightRow, l2);
+
+        screenBtn = text("", 13, TEXT, true);
+        screenBtn.setGravity(Gravity.CENTER);
+        screenBtn.setClickable(true);
+        screenBtn.setOnClickListener(v -> {
+            if (total < 0) { send("leer"); return; }
+            screenOff = !screenOff;
+            render();
+            send(screenOff ? "pan=0" : "pan=1");
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        });
+        LinearLayout.LayoutParams l3 = new LinearLayout.LayoutParams(-2, dp(36));
+        l3.topMargin = dp(8);
+        l3.gravity = Gravity.CENTER_HORIZONTAL;
+        col.addView(screenBtn, l3);
 
         frame.addView(col, new FrameLayout.LayoutParams(-1, -1));
         setContentView(frame);
@@ -232,7 +249,7 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
 
     @Override public void onMessageReceived(MessageEvent e) {
         if (!STATE.equals(e.getPath())) return;
-        String[] p = new String(e.getData(), StandardCharsets.UTF_8).split(";", 4);
+        String[] p = new String(e.getData(), StandardCharsets.UTF_8).split(";", 5);
         main.post(() -> {
             main.removeCallbacks(noReply);
             waiting = false;
@@ -247,8 +264,9 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
             total = t;
             // Si hay un cambio sin mandar todavía, se respeta lo que el usuario está eligiendo
             if (pending == null) { level = num(p, 1); bright = num(p, 2); }
+            screenOff = num(p, 4) == 1;
             render();
-            showStatus(err.isEmpty() ? "Lentes conectados" : err, err.isEmpty() ? DIM : ERR);
+            showStatus(!err.isEmpty() ? err : screenOff ? "Imagen apagada" : "Lentes conectados", err.isEmpty() ? DIM : ERR);
         });
     }
 
@@ -262,6 +280,13 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
         brightDots.set(on && bright >= 0 ? BRIGHT_MAX + 1 : 0, bright);
         dimRow.setAlpha(on ? 1f : 0.45f);
         brightRow.setAlpha(on ? 1f : 0.45f);
+        screenBtn.setText(screenOff ? "Prender imagen" : "Apagar imagen");
+        screenBtn.setPadding(dp(16), 0, dp(16), 0);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(screenOff ? ACCENT : BTN);
+        g.setCornerRadius(dp(18));
+        screenBtn.setBackground(g);
+        screenBtn.setAlpha(on ? 1f : 0.45f);
     }
 
     private void showStatus(String s, int color) {
