@@ -62,7 +62,7 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
 
     private final Runnable noReply = () -> {
         waiting = false;
-        showStatus("El teléfono no responde", ERR);
+        showStatus("Sin respuesta", ERR);
     };
 
     @Override protected void onCreate(Bundle b) {
@@ -81,6 +81,9 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
 
         status = text("Buscando…", 12, DIM, false);
         status.setGravity(Gravity.CENTER);
+        // Una sola línea corta: arriba la pantalla redonda es angosta y corta lo que sobra
+        status.setMaxLines(1);
+        status.setEllipsize(android.text.TextUtils.TruncateAt.END);
         col.addView(status, new LinearLayout.LayoutParams(-1, -2));
 
         String[] titles = {"Dimmer", "Brillo", "Volumen"};
@@ -250,11 +253,11 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
             if (nodes.isEmpty()) {
                 main.removeCallbacks(noReply);
                 waiting = false;
-                showStatus("Sin conexión con el teléfono", ERR);
+                showStatus("Sin teléfono", ERR);
                 return;
             }
             for (Node n : nodes) Wearable.getMessageClient(this).sendMessage(n.getId(), CMD, data);
-        }).addOnFailureListener(ex -> showStatus("Sin conexión con el teléfono", ERR));
+        }).addOnFailureListener(ex -> showStatus("Sin teléfono", ERR));
     }
 
     @Override public void onMessageReceived(MessageEvent e) {
@@ -268,7 +271,9 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
             if (t <= 0) {
                 total = -1;
                 render();
-                showStatus(err.isEmpty() ? "Sin lentes" : err, err.isEmpty() ? DIM : ERR);
+                // Pantalla redonda: el texto largo del teléfono no entra arriba; solo «Sin lentes» o «Falta permiso»
+                boolean perm = err.toLowerCase().contains("permiso");
+                showStatus(perm ? "Falta permiso" : "Sin lentes", perm ? ERR : DIM);
                 return;
             }
             total = t;
@@ -277,7 +282,7 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
             volMax = num(p, 6);
             screenOff = num(p, 4) == 1;
             render();
-            showStatus(!err.isEmpty() ? err : screenOff ? "Imagen apagada" : "Lentes conectados", err.isEmpty() ? DIM : ERR);
+            showStatus(!err.isEmpty() ? "Error" : screenOff ? "Imagen apagada" : "Conectados", err.isEmpty() ? DIM : ERR);
         });
     }
 
