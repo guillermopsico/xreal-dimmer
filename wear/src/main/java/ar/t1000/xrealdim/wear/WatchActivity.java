@@ -38,7 +38,7 @@ import java.util.List;
 public class WatchActivity extends Activity implements MessageClient.OnMessageReceivedListener {
     static final String CMD = "/xreal/cmd", STATE = "/xreal/estado";
     private static final int BG = Color.BLACK, ROW = 0xFF161B21, BTN = 0xFF242B33, TEXT = 0xFFE8ECF0,
-            DIM = 0xFF8A96A3, ACCENT = 0xFF4FA3E0, ERR = 0xFFE07A5F, DOT_OFF = 0xFF3A434E;
+            DIM = 0xFF8A96A3, LABEL = 0xFFC3CDD6, ACCENT = 0xFF4FA3E0, ERR = 0xFFE07A5F, DOT_OFF = 0xFF3A434E;
     private static final int BRIGHT_MAX = 8;
     private static final int REPLY_TIMEOUT_MS = 4000, SEND_DELAY_MS = 150;
 
@@ -149,14 +149,17 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
         LinearLayout mid = new LinearLayout(this);
         mid.setOrientation(LinearLayout.VERTICAL);
         mid.setGravity(Gravity.CENTER);
-        TextView t = text(title, 11, DIM, false);
+        // Títulos grandes y claros: en el reloj a 11 sp gris no se leían
+        TextView t = text(title, 14, LABEL, true);
+        t.setIncludeFontPadding(false);
         t.setGravity(Gravity.CENTER);
         mid.addView(t, new LinearLayout.LayoutParams(-1, -2));
-        TextView value = text("—", 16, TEXT, true);
+        TextView value = text("", 16, TEXT, true);
         value.setGravity(Gravity.CENTER);
         value.setMaxLines(1);
         value.setAutoSizeTextTypeUniformWithConfiguration(11, 16, 1, TypedValue.COMPLEX_UNIT_SP);
-        mid.addView(value, new LinearLayout.LayoutParams(-1, dp(21)));
+        value.setIncludeFontPadding(false);
+        mid.addView(value, new LinearLayout.LayoutParams(-1, dp(20)));
         Dots d = new Dots(this, ACCENT, DOT_OFF);
         LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, dp(5));
         dl.topMargin = dp(2);
@@ -199,7 +202,7 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
 
     /** Un paso arriba o abajo; para el dimmer, + es más oscuro. */
     private void step(int idx, int delta) {
-        if (total < 0) { send("leer"); return; }
+        if (total < 0 && idx != VOL_ROW) { send("leer"); return; }
         if (idx == VOL_ROW) {
             if (volMax <= 0) return;
             int v = clamp(vol + delta, 0, volMax);
@@ -270,6 +273,8 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
             waiting = false;
             String err = p.length > 3 ? p[3] : "";
             int t = num(p, 0);
+            if (pending == null || !pending.startsWith("vol=")) vol = num(p, 5);
+            volMax = num(p, 6);
             if (t <= 0) {
                 total = -1;
                 render();
@@ -280,8 +285,7 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
             }
             total = t;
             // Si hay un cambio sin mandar todavía, se respeta lo que el usuario está eligiendo
-            if (pending == null) { level = num(p, 1); bright = num(p, 2); vol = num(p, 5); }
-            volMax = num(p, 6);
+            if (pending == null) { level = num(p, 1); bright = num(p, 2); }
             screenOff = num(p, 4) == 1;
             render();
             showStatus(!err.isEmpty() ? "Error" : screenOff ? "Imagen apagada" : "Conectados", err.isEmpty() ? DIM : ERR);
@@ -292,15 +296,18 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
 
     private void render() {
         boolean on = total > 0;
-        boolean hasVol = on && volMax > 0 && vol >= 0;
-        values[DIM_ROW].setText(on ? levelName(level, total) : "—");
-        values[BRIGHT_ROW].setText(on && bright >= 0 ? bright + " de " + BRIGHT_MAX : "—");
-        values[VOL_ROW].setText(hasVol ? Math.round(100f * vol / volMax) + " %" : "—");
+        boolean hasVol = volMax > 0 && vol >= 0;
+        // Sin dato la fila queda vacía (el «—» se veía mal); el estado de arriba dice el motivo
+        values[DIM_ROW].setText(on ? levelName(level, total) : "");
+        values[BRIGHT_ROW].setText(on && bright >= 0 ? bright + " de " + BRIGHT_MAX : "");
+        values[VOL_ROW].setText(hasVol ? Math.round(100f * vol / volMax) + " %" : "");
         dots[DIM_ROW].set(on ? total : 0, level);
         dots[BRIGHT_ROW].set(on && bright >= 0 ? BRIGHT_MAX + 1 : 0, bright);
         // Volumen: barra de 0 a 100 en vez de puntos (el teléfono tiene 15 o más pasos)
         dots[VOL_ROW].set(hasVol ? 11 : 0, hasVol ? Math.round(10f * vol / volMax) : -1);
-        for (LinearLayout r : rows) r.setAlpha(on ? 1f : 0.45f);
+        rows[DIM_ROW].setAlpha(on ? 1f : 0.45f);
+        rows[BRIGHT_ROW].setAlpha(on ? 1f : 0.45f);
+        rows[VOL_ROW].setAlpha(hasVol ? 1f : 0.45f);
         screenBtn.setText(screenOff ? "Prender imagen" : "Apagar imagen");
         screenBtn.setPadding(dp(12), 0, dp(12), 0);
         GradientDrawable g = new GradientDrawable();
@@ -317,7 +324,7 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
 
     /** Mismos nombres que en el teléfono. */
     private static String levelName(int level, int total) {
-        if (level < 0) return "—";
+        if (level < 0) return "";
         if (total <= 1) return "Nivel " + level;
         if (level == 0) return "Claro";
         if (level == total - 1) return "Oscuro";
