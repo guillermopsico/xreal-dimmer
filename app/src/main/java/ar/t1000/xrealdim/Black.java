@@ -16,12 +16,15 @@ import android.view.WindowManager;
  * Los lentes no se pueden apagar por USB: el comando 0x72 corta la imagen, pero el firmware la vuelve a
  * prender sola mientras llegue video (ver el skill xreal-firmware). Se saca tocándola, con cualquier tecla
  * o con hide(). Usa el permiso «Mostrar sobre otras apps», así también funciona desde el reloj.
+ * Mientras está puesta, el dimmer pasa a claro (nivel 0) para ver el entorno; al sacarla vuelve al nivel anterior.
  */
 final class Black {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static View view;
     private static WindowManager wm;
     private static Context app;
+    /** Nivel del dimmer antes de tapar la imagen (-1: no se sabe o no había lentes). */
+    private static int dimBefore = -1;
 
     static boolean showing() { return view != null; }
 
@@ -63,6 +66,7 @@ final class Black {
         }
         view = v;
         v.requestFocus();
+        Dimmer.run(app, 0, s -> dimBefore = s.total > 0 ? s.prevLevel : -1);
         Widget.draw(app);
         return null;
     }
@@ -72,6 +76,9 @@ final class Black {
             if (view == null) return;
             try { wm.removeView(view); } catch (RuntimeException ignored) {}
             view = null;
+            // Vuelve al nivel de antes; queda en la cola del dimmer antes que cualquier lectura posterior
+            if (dimBefore > 0) Dimmer.run(app, dimBefore, null);
+            dimBefore = -1;
             if (changed != null) changed.run();
             Widget.draw(app);
         });

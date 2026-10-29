@@ -6,8 +6,8 @@ android {
         applicationId 'ar.t1000.xrealdim'
         minSdk 30
         targetSdk 34
-        versionCode 17
-        versionName '1.16'
+        versionCode 18
+        versionName '1.17'
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }

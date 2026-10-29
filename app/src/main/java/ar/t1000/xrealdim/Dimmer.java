@@ -17,6 +17,8 @@ final class Dimmer {
 
     static final class State {
         int total = -1, level = -1;
+        /** Nivel del dimmer antes de este cambio (para volver a él). */
+        int prevLevel = -1;
         /** Brillo de la imagen, 0..XrealMcu.BRIGHT_MAX; -1 si no se pudo leer. */
         int bright = -1;
         /** Solo los llena info(): número de serie, versión y temperaturas (XrealMcu.NO_TEMP si no llegaron). */
@@ -106,6 +108,7 @@ final class Dimmer {
             try {
                 s.total = mcu.ecTotal();
                 s.level = mcu.ecLevel();
+                s.prevLevel = s.level;
                 if (setTo == NEXT && s.total > 0) setTo = (s.level + 1) % s.total;
                 else if (setTo == DARKER) setTo = Math.min(s.level + 1, s.total - 1);
                 else if (setTo == LIGHTER) setTo = Math.max(s.level - 1, 0);

@@ -26,13 +26,14 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
- * Control del dimmer y del brillo de los XREAL desde el reloj.
+ * Control del dimmer, del brillo y del volumen de los XREAL desde el reloj.
  * Los lentes están enchufados al teléfono: el reloj manda la orden a la app del teléfono
- * (camino /xreal/cmd) y ella contesta con el estado (camino /xreal/estado: "total;nivel;brillo;error;apagada").
+ * (camino /xreal/cmd) y ella contesta con el estado
+ * (camino /xreal/estado: "total;nivel;brillo;error;apagada;volumen;volumenMax").
  *
- * Dos filas, Dimmer y Brillo, con − y + grandes. La corona ajusta la fila marcada; tocar una fila la marca.
+ * Tres filas, Dimmer, Brillo y Volumen, con − y + grandes. La corona ajusta la fila marcada; tocar una fila la marca.
  * La pantalla cambia al instante y se corrige con la respuesta del teléfono.
- * Abajo, un botón apaga o prende la imagen de los lentes.
+ * Abajo, un botón apaga o prende la imagen de los lentes (el teléfono pone el dimmer en claro mientras está apagada).
  */
 public class WatchActivity extends Activity implements MessageClient.OnMessageReceivedListener {
     static final String CMD = "/xreal/cmd", STATE = "/xreal/estado";
@@ -42,16 +43,20 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
     private static final int REPLY_TIMEOUT_MS = 4000, SEND_DELAY_MS = 150;
 
     private final Handler main = new Handler(Looper.getMainLooper());
-    private TextView status, dimValue, brightValue, screenBtn;
-    private Dots dimDots, brightDots;
-    private LinearLayout dimRow, brightRow;
+    /** Filas: dimmer, brillo y volumen. */
+    private static final int DIM_ROW = 0, BRIGHT_ROW = 1, VOL_ROW = 2;
+    private static final String[] PREFIX = {"dim=", "bri=", "vol="};
+    private TextView status, screenBtn;
+    private final TextView[] values = new TextView[3];
+    private final Dots[] dots = new Dots[3];
+    private final LinearLayout[] rows = new LinearLayout[3];
     private FrameLayout frame;
 
     /** Estado mostrado. total < 0: todavía no se sabe. */
-    private int total = -1, level = -1, bright = -1;
+    private int total = -1, level = -1, bright = -1, vol = -1, volMax = -1;
     private boolean screenOff;
-    /** Fila que mueve la corona: true = brillo. */
-    private boolean crownOnBright = true;
+    /** Fila que mueve la corona. */
+    private int crownRow = BRIGHT_ROW;
     private float crownAcc;
     private boolean waiting;
 
@@ -78,15 +83,13 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
         status.setGravity(Gravity.CENTER);
         col.addView(status, new LinearLayout.LayoutParams(-1, -2));
 
-        dimRow = row("Dimmer", false);
-        LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(-1, dp(58));
-        l1.topMargin = dp(6);
-        col.addView(dimRow, l1);
-
-        brightRow = row("Brillo", true);
-        LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(-1, dp(58));
-        l2.topMargin = dp(6);
-        col.addView(brightRow, l2);
+        String[] titles = {"Dimmer", "Brillo", "Volumen"};
+        for (int i = 0; i < rows.length; i++) {
+            rows[i] = row(titles[i], i);
+            LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, dp(50));
+            l.topMargin = dp(4);
+            col.addView(rows[i], l);
+        }
 
         screenBtn = text("", 13, TEXT, true);
         screenBtn.setGravity(Gravity.CENTER);
@@ -98,8 +101,8 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
             send(screenOff ? "pan=0" : "pan=1");
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
         });
-        LinearLayout.LayoutParams l3 = new LinearLayout.LayoutParams(-2, dp(36));
-        l3.topMargin = dp(8);
+        LinearLayout.LayoutParams l3 = new LinearLayout.LayoutParams(-2, dp(32));
+        l3.topMargin = dp(6);
         l3.gravity = Gravity.CENTER_HORIZONTAL;
         col.addView(screenBtn, l3);
 
@@ -128,15 +131,15 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
 
     // ---------- filas ----------
 
-    private LinearLayout row(String title, boolean isBright) {
+    private LinearLayout row(String title, int idx) {
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.HORIZONTAL);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(dp(4), dp(2), dp(4), dp(2));
 
         TextView minus = roundButton("−");
-        minus.setOnClickListener(v -> { select(isBright); step(isBright, -1); v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); });
-        r.addView(minus, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        minus.setOnClickListener(v -> { select(idx); step(idx, -1); v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); });
+        r.addView(minus, new LinearLayout.LayoutParams(dp(40), dp(40)));
 
         LinearLayout mid = new LinearLayout(this);
         mid.setOrientation(LinearLayout.VERTICAL);
@@ -144,39 +147,39 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
         TextView t = text(title, 11, DIM, false);
         t.setGravity(Gravity.CENTER);
         mid.addView(t, new LinearLayout.LayoutParams(-1, -2));
-        TextView value = text("—", 17, TEXT, true);
+        TextView value = text("—", 16, TEXT, true);
         value.setGravity(Gravity.CENTER);
         value.setMaxLines(1);
-        value.setAutoSizeTextTypeUniformWithConfiguration(11, 17, 1, TypedValue.COMPLEX_UNIT_SP);
-        mid.addView(value, new LinearLayout.LayoutParams(-1, dp(24)));
-        Dots dots = new Dots(this, ACCENT, DOT_OFF);
-        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, dp(6));
-        dl.topMargin = dp(3);
-        mid.addView(dots, dl);
-        mid.setOnClickListener(v -> select(isBright));
+        value.setAutoSizeTextTypeUniformWithConfiguration(11, 16, 1, TypedValue.COMPLEX_UNIT_SP);
+        mid.addView(value, new LinearLayout.LayoutParams(-1, dp(21)));
+        Dots d = new Dots(this, ACCENT, DOT_OFF);
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, dp(5));
+        dl.topMargin = dp(2);
+        mid.addView(d, dl);
+        mid.setOnClickListener(v -> select(idx));
         LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(0, -1, 1);
         ml.leftMargin = ml.rightMargin = dp(6);
         r.addView(mid, ml);
 
         TextView plus = roundButton("+");
-        plus.setOnClickListener(v -> { select(isBright); step(isBright, +1); v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); });
-        r.addView(plus, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        plus.setOnClickListener(v -> { select(idx); step(idx, +1); v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); });
+        r.addView(plus, new LinearLayout.LayoutParams(dp(40), dp(40)));
 
-        r.setOnClickListener(v -> select(isBright));
-        if (isBright) { brightValue = value; brightDots = dots; } else { dimValue = value; dimDots = dots; }
+        r.setOnClickListener(v -> select(idx));
+        values[idx] = value;
+        dots[idx] = d;
         return r;
     }
 
-    private void select(boolean isBright) {
-        crownOnBright = isBright;
+    private void select(int idx) {
+        crownRow = idx;
         crownAcc = 0;
         markRow();
     }
 
     /** La fila que mueve la corona lleva un borde de acento. */
     private void markRow() {
-        dimRow.setBackground(rowBg(!crownOnBright));
-        brightRow.setBackground(rowBg(crownOnBright));
+        for (int i = 0; i < rows.length; i++) rows[i].setBackground(rowBg(i == crownRow));
     }
 
     private GradientDrawable rowBg(boolean selected) {
@@ -190,9 +193,16 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
     // ---------- cambios ----------
 
     /** Un paso arriba o abajo; para el dimmer, + es más oscuro. */
-    private void step(boolean isBright, int delta) {
+    private void step(int idx, int delta) {
         if (total < 0) { send("leer"); return; }
-        if (isBright) {
+        if (idx == VOL_ROW) {
+            if (volMax <= 0) return;
+            int v = clamp(vol + delta, 0, volMax);
+            if (v == vol) return;
+            vol = v;
+            render();
+            queue(PREFIX[VOL_ROW] + v);
+        } else if (idx == BRIGHT_ROW) {
             int b = clamp(bright + delta, 0, BRIGHT_MAX);
             if (b == bright) return;
             bright = b;
@@ -214,7 +224,7 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
         int steps = (int) crownAcc;
         if (steps != 0) {
             crownAcc -= steps;
-            step(crownOnBright, steps > 0 ? 1 : -1);
+            step(crownRow, steps > 0 ? 1 : -1);
             getWindow().getDecorView().performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
         }
         return true;
@@ -249,7 +259,7 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
 
     @Override public void onMessageReceived(MessageEvent e) {
         if (!STATE.equals(e.getPath())) return;
-        String[] p = new String(e.getData(), StandardCharsets.UTF_8).split(";", 5);
+        String[] p = new String(e.getData(), StandardCharsets.UTF_8).split(";", 7);
         main.post(() -> {
             main.removeCallbacks(noReply);
             waiting = false;
@@ -263,7 +273,8 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
             }
             total = t;
             // Si hay un cambio sin mandar todavía, se respeta lo que el usuario está eligiendo
-            if (pending == null) { level = num(p, 1); bright = num(p, 2); }
+            if (pending == null) { level = num(p, 1); bright = num(p, 2); vol = num(p, 5); }
+            volMax = num(p, 6);
             screenOff = num(p, 4) == 1;
             render();
             showStatus(!err.isEmpty() ? err : screenOff ? "Imagen apagada" : "Lentes conectados", err.isEmpty() ? DIM : ERR);
@@ -274,12 +285,15 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
 
     private void render() {
         boolean on = total > 0;
-        dimValue.setText(on ? levelName(level, total) : "—");
-        brightValue.setText(on && bright >= 0 ? bright + " de " + BRIGHT_MAX : "—");
-        dimDots.set(on ? total : 0, level);
-        brightDots.set(on && bright >= 0 ? BRIGHT_MAX + 1 : 0, bright);
-        dimRow.setAlpha(on ? 1f : 0.45f);
-        brightRow.setAlpha(on ? 1f : 0.45f);
+        boolean hasVol = on && volMax > 0 && vol >= 0;
+        values[DIM_ROW].setText(on ? levelName(level, total) : "—");
+        values[BRIGHT_ROW].setText(on && bright >= 0 ? bright + " de " + BRIGHT_MAX : "—");
+        values[VOL_ROW].setText(hasVol ? Math.round(100f * vol / volMax) + " %" : "—");
+        dots[DIM_ROW].set(on ? total : 0, level);
+        dots[BRIGHT_ROW].set(on && bright >= 0 ? BRIGHT_MAX + 1 : 0, bright);
+        // Volumen: barra de 0 a 100 en vez de puntos (el teléfono tiene 15 o más pasos)
+        dots[VOL_ROW].set(hasVol ? 11 : 0, hasVol ? Math.round(10f * vol / volMax) : -1);
+        for (LinearLayout r : rows) r.setAlpha(on ? 1f : 0.45f);
         screenBtn.setText(screenOff ? "Prender imagen" : "Apagar imagen");
         screenBtn.setPadding(dp(16), 0, dp(16), 0);
         GradientDrawable g = new GradientDrawable();
