@@ -152,8 +152,11 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
         // Títulos grandes y claros: en el reloj a 11 sp gris no se leían
         TextView t = text(title, 14, LABEL, true);
         t.setIncludeFontPadding(false);
+        // Una línea: en las filas angostas «Volumen» se partía en dos; se achica lo justo
+        t.setMaxLines(1);
+        t.setAutoSizeTextTypeUniformWithConfiguration(10, 14, 1, TypedValue.COMPLEX_UNIT_SP);
         t.setGravity(Gravity.CENTER);
-        mid.addView(t, new LinearLayout.LayoutParams(-1, -2));
+        mid.addView(t, new LinearLayout.LayoutParams(-1, dp(18)));
         TextView value = text("", 16, TEXT, true);
         value.setGravity(Gravity.CENTER);
         value.setMaxLines(1);
