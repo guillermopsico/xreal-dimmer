@@ -89,12 +89,14 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
         String[] titles = {"Dimmer", "Brillo", "Volumen"};
         for (int i = 0; i < rows.length; i++) {
             rows[i] = row(titles[i], i);
-            LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, dp(50));
-            l.topMargin = dp(4);
+            LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, dp(46));
+            l.topMargin = dp(3);
+            // Pantalla redonda: la primera y la última fila quedan donde el círculo es más angosto
+            if (i != BRIGHT_ROW) l.leftMargin = l.rightMargin = dp(18);
             col.addView(rows[i], l);
         }
 
-        screenBtn = text("", 13, TEXT, true);
+        screenBtn = text("", 12, TEXT, true);
         screenBtn.setGravity(Gravity.CENTER);
         screenBtn.setClickable(true);
         screenBtn.setOnClickListener(v -> {
@@ -104,8 +106,8 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
             send(screenOff ? "pan=0" : "pan=1");
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
         });
-        LinearLayout.LayoutParams l3 = new LinearLayout.LayoutParams(-2, dp(32));
-        l3.topMargin = dp(6);
+        LinearLayout.LayoutParams l3 = new LinearLayout.LayoutParams(-2, dp(30));
+        l3.topMargin = dp(5);
         l3.gravity = Gravity.CENTER_HORIZONTAL;
         col.addView(screenBtn, l3);
 
@@ -300,7 +302,7 @@ public class WatchActivity extends Activity implements MessageClient.OnMessageRe
         dots[VOL_ROW].set(hasVol ? 11 : 0, hasVol ? Math.round(10f * vol / volMax) : -1);
         for (LinearLayout r : rows) r.setAlpha(on ? 1f : 0.45f);
         screenBtn.setText(screenOff ? "Prender imagen" : "Apagar imagen");
-        screenBtn.setPadding(dp(16), 0, dp(16), 0);
+        screenBtn.setPadding(dp(12), 0, dp(12), 0);
         GradientDrawable g = new GradientDrawable();
         g.setColor(screenOff ? ACCENT : BTN);
         g.setCornerRadius(dp(18));
