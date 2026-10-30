@@ -28,8 +28,21 @@ final class Black {
 
     static boolean showing() { return view != null; }
 
-    /** Pone la capa en la pantalla de los lentes; devuelve el error, o null si quedó puesta. */
+    /**
+     * Pone la capa en la pantalla de los lentes; devuelve el error, o null si quedó puesta.
+     * Siempre en el hilo principal: desde el reloj llega por otro hilo, y una vista creada ahí no se puede
+     * sacar después desde el principal (Android lo rechaza y la imagen quedaba negra para siempre).
+     */
     static String show(Context ctx) {
+        if (Looper.myLooper() == Looper.getMainLooper()) return showMain(ctx);
+        String[] err = {"No respondió la app"};
+        java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+        MAIN.post(() -> { err[0] = showMain(ctx); done.countDown(); });
+        try { done.await(5, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
+        return err[0];
+    }
+
+    private static String showMain(Context ctx) {
         if (view != null) return null;
         app = ctx.getApplicationContext();
         if (!android.provider.Settings.canDrawOverlays(ctx)) return "Falta el permiso «Mostrar sobre otras apps»";
@@ -74,7 +87,8 @@ final class Black {
     static void hide() {
         MAIN.post(() -> {
             if (view == null) return;
-            try { wm.removeView(view); } catch (RuntimeException ignored) {}
+            try { wm.removeViewImmediate(view); }
+            catch (RuntimeException e) { android.util.Log.w("XrealDim", "No se pudo sacar la capa negra", e); }
             view = null;
             // Vuelve al nivel de antes; queda en la cola del dimmer antes que cualquier lectura posterior
             if (dimBefore > 0) Dimmer.run(app, dimBefore, null);
