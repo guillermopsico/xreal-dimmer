@@ -12,14 +12,21 @@ import java.nio.charset.StandardCharsets;
  *   vol=N (volumen multimedia del teléfono, que es el de los lentes cuando el sonido sale por ellos)
  * Contesta al reloj por /xreal/estado con "total;nivel;brillo;error;apagada;volumen;volumenMax"
  * (total 0 si no hay lentes; apagada 1 o 0).
+ *
+ * Batería del teléfono (para la complicación propia del reloj):
+ *   el reloj pide por /xreal/batt/req y el teléfono contesta por /xreal/batt con "porcentaje;cargando"
+ *   (porcentaje 0 a 100, -1 si no se pudo leer; cargando 1 o 0).
  */
 public class WearListener extends WearableListenerService {
     static final String CMD = "/xreal/cmd", STATE = "/xreal/estado";
+    static final String BATT_REQ = "/xreal/batt/req", BATT = "/xreal/batt";
 
     @Override public void onMessageReceived(MessageEvent e) {
-        if (!CMD.equals(e.getPath())) return;
-        String cmd = new String(e.getData(), StandardCharsets.UTF_8).trim();
+        String path = e.getPath();
         String node = e.getSourceNodeId();
+        if (BATT_REQ.equals(path)) { replyBattery(node); return; }
+        if (!CMD.equals(path)) return;
+        String cmd = new String(e.getData(), StandardCharsets.UTF_8).trim();
         Dimmer.Done reply = s -> {
             String err = s.error == null ? "" : s.error.replace(';', ',');
             android.media.AudioManager am = getSystemService(android.media.AudioManager.class);
@@ -46,5 +53,22 @@ public class WearListener extends WearableListenerService {
             Dimmer.run(this, Dimmer.READ, s -> { if (e2 != null) s.error = e2; reply.done(s); });
         }
         else Dimmer.run(this, Dimmer.READ, reply);
+    }
+
+    /** Lee la batería del teléfono y la manda al reloj por /xreal/batt. */
+    private void replyBattery(String node) {
+        android.content.Intent bi = registerReceiver(null,
+                new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
+        int pct = -1; boolean charging = false;
+        if (bi != null) {
+            int lvl = bi.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1);
+            int scl = bi.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100);
+            if (lvl >= 0 && scl > 0) pct = Math.round(lvl * 100f / scl);
+            int st = bi.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1);
+            charging = st == android.os.BatteryManager.BATTERY_STATUS_CHARGING
+                    || st == android.os.BatteryManager.BATTERY_STATUS_FULL;
+        }
+        String msg = pct + ";" + (charging ? 1 : 0);
+        Wearable.getMessageClient(getApplicationContext()).sendMessage(node, BATT, msg.getBytes(StandardCharsets.UTF_8));
     }
 }
