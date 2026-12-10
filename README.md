@@ -55,6 +55,19 @@ vigilan la **patilla izquierda**; con el primero en **53 °C** o el segundo en *
 los lentes **apagan la pantalla por calor** (aviso de firmware *«Left leg excess
 temperature»*). La app escucha estos avisos entre comandos para mostrar la temperatura.
 
+### Cómo se reconstruyó
+
+El protocolo se armó a partir de las fuentes que el propio código referencia:
+
+- el **framing del paquete** (header `0xFD`, CRC32, `len`, `msgid`) sigue el formato del
+  `xrealInterfaceLibrary`;
+- los **IDs de comando** y el comportamiento de temperatura salen del **firmware MCU
+  09.1.00.180** del Air 2 / Air 2 Pro.
+
+Para verificar los intercambios en vivo, la app trae un **diagnóstico en hexadecimal**
+(`lastTx` / `lastRx` en `XrealMcu`) que muestra cada comando enviado y su respuesta. El
+detalle de las herramientas de captura usadas en su momento no quedó registrado.
+
 ## Compilar
 
 Proyecto Gradle estándar (módulos `app` y `wear`):
@@ -64,3 +77,8 @@ Proyecto Gradle estándar (módulos `app` y `wear`):
 ```
 
 La keystore de firma **no** está en el repo.
+
+## Licencia
+
+[MIT](LICENSE) © 2026 guillermopsico. No afiliado a XREAL; «XREAL» y «Air 2 Pro» son
+marcas de sus respectivos dueños.
