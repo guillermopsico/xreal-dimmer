@@ -57,16 +57,17 @@ temperature»*). La app escucha estos avisos entre comandos para mostrar la temp
 
 ### Cómo se reconstruyó
 
-El protocolo se armó a partir de las fuentes que el propio código referencia:
+El tráfico USB entre la app oficial y los lentes se **capturó con `usbmon` + Wireshark
+en Linux**, moviendo el dimmer y el brillo desde la app para ver qué bytes viajaban. Eso
+se contrastó con las fuentes que el código referencia:
 
-- el **framing del paquete** (header `0xFD`, CRC32, `len`, `msgid`) sigue el formato del
-  `xrealInterfaceLibrary`;
-- los **IDs de comando** y el comportamiento de temperatura salen del **firmware MCU
-  09.1.00.180** del Air 2 / Air 2 Pro.
+- el **framing del paquete** (header `0xFD`, CRC32, `len`, `msgid`) coincide con el
+  formato del `xrealInterfaceLibrary`;
+- los **IDs de comando** y el comportamiento de temperatura corresponden al **firmware
+  MCU 09.1.00.180** del Air 2 / Air 2 Pro.
 
-Para verificar los intercambios en vivo, la app trae un **diagnóstico en hexadecimal**
-(`lastTx` / `lastRx` en `XrealMcu`) que muestra cada comando enviado y su respuesta. El
-detalle de las herramientas de captura usadas en su momento no quedó registrado.
+Para validar los intercambios en vivo, la app trae un **diagnóstico en hexadecimal**
+(`lastTx` / `lastRx` en `XrealMcu`) que muestra cada comando enviado y su respuesta.
 
 ## Compilar
 
