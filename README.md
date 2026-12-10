@@ -57,9 +57,11 @@ temperature»*). La app escucha estos avisos entre comandos para mostrar la temp
 
 ### Cómo se reconstruyó
 
-El tráfico USB entre la app oficial y los lentes se **capturó con `usbmon` + Wireshark
-en Linux**, moviendo el dimmer y el brillo desde la app para ver qué bytes viajaban. Eso
-se contrastó con las fuentes que el código referencia:
+El tráfico USB entre los lentes y el host se **capturó con `usbmon` + Wireshark en
+Linux**, accionando el **dimmer y el brillo con los botones físicos de los Air 2 Pro**
+(el dimmer tiene 3 niveles) para ver los reportes del MCU por USB. El significado de los
+mensajes —el framing `0xFD` + CRC32 y los IDs de comando— se contrastó con las fuentes
+que el código referencia:
 
 - el **framing del paquete** (header `0xFD`, CRC32, `len`, `msgid`) coincide con el
   formato del `xrealInterfaceLibrary`;
