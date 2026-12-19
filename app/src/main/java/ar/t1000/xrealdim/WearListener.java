@@ -20,6 +20,10 @@ import java.nio.charset.StandardCharsets;
 public class WearListener extends WearableListenerService {
     static final String CMD = "/xreal/cmd", STATE = "/xreal/estado";
     static final String BATT_REQ = "/xreal/batt/req", BATT = "/xreal/batt";
+    /** Throttle de respuestas de batería: evita contestar un flood de /xreal/batt/req
+     *  (defensa aunque el reloj corra una versión vieja que entra en lazo). */
+    private static long lastBattMs = 0L;
+    private static final long MIN_BATT_MS = 15_000L;
 
     @Override public void onMessageReceived(MessageEvent e) {
         String path = e.getPath();
@@ -57,6 +61,9 @@ public class WearListener extends WearableListenerService {
 
     /** Lee la batería del teléfono y la manda al reloj por /xreal/batt. */
     private void replyBattery(String node) {
+        long now = System.currentTimeMillis();
+        if (now - lastBattMs < MIN_BATT_MS) return; // throttle: corta el flood de pedidos
+        lastBattMs = now;
         android.content.Intent bi = registerReceiver(null,
                 new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
         int pct = -1; boolean charging = false;
